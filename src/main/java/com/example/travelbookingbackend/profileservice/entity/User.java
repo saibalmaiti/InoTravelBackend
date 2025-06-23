@@ -1,0 +1,32 @@
+package com.example.travelbookingbackend.profileservice.entity;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.Date;
+
+@Entity
+@AllArgsConstructor
+@NoArgsConstructor
+@Data
+@Table(name = "user_table")
+public class User {
+    @Id
+    private String uid;
+
+    private String name;
+    private String email;
+    private String phoneNumber;
+    private String address;
+    private String imageUrl;
+
+    private String role;
+    private boolean isActive = true;
+
+    private Date createdAt;
+    private Date updatedAt;
+}
