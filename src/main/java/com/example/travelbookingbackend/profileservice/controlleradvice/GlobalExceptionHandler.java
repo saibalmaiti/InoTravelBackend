@@ -1,5 +1,6 @@
 package com.example.travelbookingbackend.profileservice.controlleradvice;
 
+import com.example.travelbookingbackend.exception.FileValidationException;
 import com.example.travelbookingbackend.exception.UnAuthorizedAccessException;
 import com.example.travelbookingbackend.exception.UserAlreadyExistsException;
 import com.example.travelbookingbackend.exception.UserDoesnotExistsException;
@@ -50,6 +51,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<?> handleIllegalArgument(Exception ex) {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", "Bad Request", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(FileValidationException.class)
+    public ResponseEntity<?> handleFileValidationException(FileValidationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("error", "Bad Request", "message", ex.getMessage()));
     }
 }

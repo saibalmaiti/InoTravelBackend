@@ -15,6 +15,8 @@ import java.io.IOException;
 public class TravelBookingBackendApplication {
     @Value("${firebase.project.id}")
     private String firebaseProjectId;
+    @Value(("${firebase.storage.bucket}"))
+    private String firebaseStorageBucket;
 
     public static void main(String[] args) {
         SpringApplication.run(TravelBookingBackendApplication.class, args);
@@ -24,6 +26,7 @@ public class TravelBookingBackendApplication {
         FirebaseOptions options = FirebaseOptions.builder()
                 .setCredentials(GoogleCredentials.getApplicationDefault())
                 .setProjectId(firebaseProjectId)
+                .setStorageBucket(firebaseStorageBucket)
                 .build();
         if (FirebaseApp.getApps().isEmpty())
             FirebaseApp.initializeApp(options);
