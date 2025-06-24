@@ -1,6 +1,7 @@
 package com.example.travelbookingbackend.userquery.entity;
 
 import com.example.travelbookingbackend.common.enums.QueryStatus;
+import com.example.travelbookingbackend.common.enums.QueryType;
 import com.example.travelbookingbackend.profileservice.entity.User;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -31,6 +32,9 @@ public class UserQuery {
     @Enumerated(EnumType.STRING)
     private QueryStatus status;
 
+    @Enumerated(EnumType.STRING)
+    private QueryType queryType;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 
@@ -38,6 +42,11 @@ public class UserQuery {
     private LocalDateTime updatedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "uid", nullable = false)
+    @JoinColumn(name = "uid")
     private User user;
+
+    //for public query
+    private String name;
+    private String email;
+    private String phone;
 }
