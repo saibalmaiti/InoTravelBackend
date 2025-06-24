@@ -1,11 +1,11 @@
 package com.example.travelbookingbackend.profileservice.service;
 
-import com.example.travelbookingbackend.exception.FileValidationException;
+import com.example.travelbookingbackend.common.exception.FileValidationException;
 import com.example.travelbookingbackend.profileservice.dto.UserDTO;
 import com.example.travelbookingbackend.profileservice.dto.UserUpdateDTO;
 import com.example.travelbookingbackend.profileservice.entity.User;
-import com.example.travelbookingbackend.exception.UserAlreadyExistsException;
-import com.example.travelbookingbackend.exception.UserDoesnotExistsException;
+import com.example.travelbookingbackend.common.exception.UserAlreadyExistsException;
+import com.example.travelbookingbackend.common.exception.UserDoesnotExistsException;
 import com.example.travelbookingbackend.profileservice.mapper.UserMapper;
 import com.example.travelbookingbackend.profileservice.repository.UserRepo;
 import com.google.cloud.storage.*;
@@ -21,8 +21,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.net.URL;
-import java.util.Date;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -81,7 +79,6 @@ public class UserService {
         if(userUpdateDTO.getName() !=null) user.setName(userUpdateDTO.getName());
         if(userUpdateDTO.getPhone() != null) user.setPhoneNumber(userUpdateDTO.getPhone());
         if(userUpdateDTO.getAddress() != null) user.setAddress(userUpdateDTO.getAddress());
-        user.setUpdatedAt(new Date());
         return ResponseEntity.ok(userMapper.toDto(userRepo.save(user)));
     }
 
@@ -96,7 +93,6 @@ public class UserService {
             Bucket bucket = StorageClient.getInstance().bucket();
             Blob blob = bucket.create(fileName, file.getInputStream(), file.getContentType());
             user.setImageUrl(blob.getName());
-            user.setUpdatedAt(new Date());
             userRepo.save(user);
             return generateSignedUrl(blob.getName());
 

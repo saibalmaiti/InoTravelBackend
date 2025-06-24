@@ -1,8 +1,7 @@
 package com.example.travelbookingbackend.profileservice.controller;
 
-import com.example.travelbookingbackend.exception.FileValidationException;
 import com.example.travelbookingbackend.profileservice.dto.UserDTO;
-import com.example.travelbookingbackend.exception.UnAuthorizedAccessException;
+import com.example.travelbookingbackend.common.exception.UnAuthorizedAccessException;
 import com.example.travelbookingbackend.profileservice.dto.UserUpdateDTO;
 import com.example.travelbookingbackend.profileservice.service.UserService;
 import jakarta.validation.Valid;

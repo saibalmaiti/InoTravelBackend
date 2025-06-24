@@ -1,4 +1,4 @@
-package com.example.travelbookingbackend.exception;
+package com.example.travelbookingbackend.common.exception;
 
 public class UserAlreadyExistsException extends RuntimeException{
     public UserAlreadyExistsException(String message) {

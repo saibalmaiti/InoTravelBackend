@@ -1,9 +1,9 @@
 package com.example.travelbookingbackend.profileservice.controlleradvice;
 
-import com.example.travelbookingbackend.exception.FileValidationException;
-import com.example.travelbookingbackend.exception.UnAuthorizedAccessException;
-import com.example.travelbookingbackend.exception.UserAlreadyExistsException;
-import com.example.travelbookingbackend.exception.UserDoesnotExistsException;
+import com.example.travelbookingbackend.common.exception.FileValidationException;
+import com.example.travelbookingbackend.common.exception.UnAuthorizedAccessException;
+import com.example.travelbookingbackend.common.exception.UserAlreadyExistsException;
+import com.example.travelbookingbackend.common.exception.UserDoesnotExistsException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
