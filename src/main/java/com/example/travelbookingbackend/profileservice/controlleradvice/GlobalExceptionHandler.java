@@ -4,6 +4,7 @@ import com.example.travelbookingbackend.common.exception.FileValidationException
 import com.example.travelbookingbackend.common.exception.UnAuthorizedAccessException;
 import com.example.travelbookingbackend.common.exception.UserAlreadyExistsException;
 import com.example.travelbookingbackend.common.exception.UserDoesnotExistsException;
+import com.example.travelbookingbackend.userquery.exception.DuplicateOpenQueryException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -23,7 +24,7 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity
                 .badRequest()
-                .body(Map.of("error", "Validation failed", "details", errors));
+                .body(Map.of("error", "Validation failed", "message", errors));
     }
 
     @ExceptionHandler({ UnAuthorizedAccessException.class })
@@ -58,5 +59,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<?> handleFileValidationException(FileValidationException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("error", "Bad Request", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler({ DuplicateOpenQueryException.class })
+    public ResponseEntity<?> handleDuplicateOpenQuery(Exception ex) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Conflict", "message", ex.getMessage()));
     }
 }
