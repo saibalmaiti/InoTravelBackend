@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 @Data
 public class ResponseUserQueryDTO {
-    private Long id;
+    private String ticketId;
     private String subject;
     private String message;
     private QueryStatus status;

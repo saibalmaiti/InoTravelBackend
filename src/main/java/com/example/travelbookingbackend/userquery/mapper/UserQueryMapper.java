@@ -1,6 +1,7 @@
 package com.example.travelbookingbackend.userquery.mapper;
 
 import com.example.travelbookingbackend.userquery.dto.CreateUserQueryDTO;
+
 import com.example.travelbookingbackend.userquery.entity.UserQuery;
 import org.mapstruct.Mapper;
 

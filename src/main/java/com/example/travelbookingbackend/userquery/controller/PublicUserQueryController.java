@@ -23,5 +23,6 @@ public class PublicUserQueryController {
             throw new IllegalArgumentException("Email or Phone should be not blank");
         return userQueryService.createQuery(createUserQueryDTO, null, QueryType.GENERIC);
     }
+    //todo: query status using query number
 
 }

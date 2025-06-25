@@ -1,5 +1,6 @@
 package com.example.travelbookingbackend.userquery.controller;
 
+import com.example.travelbookingbackend.common.dto.PaginatedResponse;
 import com.example.travelbookingbackend.common.enums.QueryType;
 import com.example.travelbookingbackend.userquery.dto.CreateUserQueryDTO;
 import com.example.travelbookingbackend.userquery.dto.ResponseUserQueryDTO;
@@ -26,12 +27,12 @@ public class UserQueryController {
     }
 
     @GetMapping("/get-queries-for-user")
-    public ResponseEntity<Page<ResponseUserQueryDTO>> getUserQueries(
+    public ResponseEntity<PaginatedResponse<ResponseUserQueryDTO>> getUserQueries(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
     ) {
         String uid = getTokenUid();
-        Page<ResponseUserQueryDTO> queries = userQueryService.getUserQueries(uid, page, size);
+        PaginatedResponse<ResponseUserQueryDTO> queries = userQueryService.getUserQueries(uid, page, size);
         return ResponseEntity.ok(queries);
     }
 

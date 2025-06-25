@@ -1,5 +1,6 @@
 package com.example.travelbookingbackend.userquery.service;
 
+import com.example.travelbookingbackend.common.dto.PaginatedResponse;
 import com.example.travelbookingbackend.common.enums.QueryStatus;
 import com.example.travelbookingbackend.common.enums.QueryType;
 import com.example.travelbookingbackend.common.exception.UserDoesnotExistsException;
@@ -9,18 +10,23 @@ import com.example.travelbookingbackend.userquery.dto.CreateUserQueryDTO;
 import com.example.travelbookingbackend.userquery.dto.ResponseUserQueryDTO;
 import com.example.travelbookingbackend.userquery.entity.UserQuery;
 import com.example.travelbookingbackend.userquery.exception.DuplicateOpenQueryException;
+import com.example.travelbookingbackend.userquery.mapper.ResponseUserQueryMapper;
 import com.example.travelbookingbackend.userquery.mapper.UserQueryMapper;
 import com.example.travelbookingbackend.userquery.repository.UserQueryRepo;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 
 @Slf4j
@@ -31,8 +37,10 @@ public class UserQueryService {
     private static final String phoneRegex = "^[0-9]{10}$";
 
     private final UserQueryRepo userQueryRepo;
-    private final UserQueryMapper userQueryMapper;
     private final UserRepo userRepo;
+    private final UserQueryMapper userQueryMapper;
+    private final ResponseUserQueryMapper responseUserQueryMapper;
+
 
     public ResponseEntity<String> createQuery(CreateUserQueryDTO createUserQueryDTO, String requestUid, QueryType queryType) {
         UserQuery userQuery = userQueryMapper.toEntity(createUserQueryDTO);
@@ -55,17 +63,31 @@ public class UserQueryService {
             else
                 existingQuery = userQueryRepo.findByEmailAndStatus(userQuery.getEmail(), QueryStatus.OPEN);
             if(existingQuery.isPresent())
-                throw new DuplicateOpenQueryException("An open query already exists for this phone/email with query id " + existingQuery.get().getId());
+                throw new DuplicateOpenQueryException("An open query already exists for this phone/email with query id " + existingQuery.get().getId().toString());
         }
 
         //set query type
         userQuery.setStatus(QueryStatus.OPEN);
         userQuery.setQueryType(queryType);
+        userQuery.setTicketId(generateTicketId());
         UserQuery savedUserQuery = userQueryRepo.save(userQuery);
-        return ResponseEntity.status(HttpStatus.CREATED).body(savedUserQuery.getId().toString());
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(savedUserQuery.getTicketId());
+        } catch (Exception e) {
+            log.error("Error creating user query {}", e.getMessage());
+            throw new RuntimeException("Error creating user query " + e.getMessage());
+        }
     }
 
-    public Page<ResponseUserQueryDTO> getUserQueries(String uid, int page, int size) {
-        return null;
+    public PaginatedResponse<ResponseUserQueryDTO> getUserQueries(String uid, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        Page<UserQuery> queryPage = userQueryRepo.findByUser_Uid(uid, pageable);
+        return responseUserQueryMapper.toPaginatedResponse(queryPage);
+    }
+
+    private String generateTicketId() {
+        String date = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE); // yyyyMMdd
+        String randomPart = RandomStringUtils.randomAlphanumeric(6).toUpperCase();
+        return "TCK-" + date + "-" + randomPart;
     }
 }
