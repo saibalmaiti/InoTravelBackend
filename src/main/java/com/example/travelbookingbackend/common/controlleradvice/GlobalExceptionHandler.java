@@ -1,4 +1,4 @@
-package com.example.travelbookingbackend.profileservice.controlleradvice;
+package com.example.travelbookingbackend.common.controlleradvice;
 
 import com.example.travelbookingbackend.common.exception.FileValidationException;
 import com.example.travelbookingbackend.common.exception.UnAuthorizedAccessException;

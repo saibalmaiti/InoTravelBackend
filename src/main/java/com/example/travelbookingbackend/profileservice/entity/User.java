@@ -1,8 +1,8 @@
 package com.example.travelbookingbackend.profileservice.entity;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import com.example.travelbookingbackend.common.enums.Role;
+import com.example.travelbookingbackend.partnerService.entity.Partner;
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -26,7 +26,8 @@ public class User {
     private String address;
     private String imageUrl;
 
-    private String role;
+    @Enumerated(EnumType.STRING)
+    private Role role;
     private boolean isActive = true;
 
     @CreationTimestamp
@@ -34,4 +35,8 @@ public class User {
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
+
+    //Mapping for partner
+    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Partner partner;
 }

@@ -42,9 +42,15 @@ public class FirebaseTokenFilter extends OncePerRequestFilter {
                 FirebaseToken decodedToken = FirebaseAuth.getInstance().verifyIdToken(token);
                 String uid = decodedToken.getUid();
                 String email = decodedToken.getEmail();
+                Object claim = decodedToken.getClaims().get("role");
 
                 // Default authority (you can extract roles from Firebase custom claims if needed)
-                List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
+                List<SimpleGrantedAuthority> authorities = List.of();
+                if(claim != null)
+                   authorities = List.of(new SimpleGrantedAuthority("ROLE_" + claim.toString().toUpperCase()));
+                else
+                    //generic role default token is user
+                    authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
 
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(uid, null, authorities);
