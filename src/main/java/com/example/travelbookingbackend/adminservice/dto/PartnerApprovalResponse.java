@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class PartnerApprovalResponse {
-    private String uid;
+    private String id;
     private PartnerStatus status;
     private String email;
 }
