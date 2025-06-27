@@ -1,4 +1,4 @@
-package com.example.travelbookingbackend.partnerService.dto;
+package com.example.travelbookingbackend.partnerservice.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;

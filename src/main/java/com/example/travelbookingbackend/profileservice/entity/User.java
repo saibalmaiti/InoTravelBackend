@@ -1,7 +1,7 @@
 package com.example.travelbookingbackend.profileservice.entity;
 
 import com.example.travelbookingbackend.common.enums.Role;
-import com.example.travelbookingbackend.partnerService.entity.Partner;
+import com.example.travelbookingbackend.partnerservice.entity.Partner;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
