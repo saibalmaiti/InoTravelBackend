@@ -1,5 +1,6 @@
 package com.example.travelbookingbackend.profileservice.dto;
 
+import com.example.travelbookingbackend.common.enums.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -22,5 +23,5 @@ public class UserDTO {
     private String phoneNumber;
     private String imageUrl;
 
-    private String role;
+    private Role role;
 }

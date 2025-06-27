@@ -24,6 +24,7 @@ public class UserController {
         if(validateTokenWithRequest(userDTO.getUid()))
             throw new UnAuthorizedAccessException("Token uid and request uid do not match");
     return userService.createUser(userDTO);
+    //note:after creating the user client should do getIdToken(true) to refresh the token and get token with claim
     }
 
     @GetMapping("/profile")

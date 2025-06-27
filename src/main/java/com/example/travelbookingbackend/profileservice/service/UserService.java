@@ -1,5 +1,6 @@
 package com.example.travelbookingbackend.profileservice.service;
 
+import com.example.travelbookingbackend.common.enums.Role;
 import com.example.travelbookingbackend.common.exception.FileValidationException;
 import com.example.travelbookingbackend.profileservice.dto.UserDTO;
 import com.example.travelbookingbackend.profileservice.dto.UserUpdateDTO;
@@ -9,6 +10,8 @@ import com.example.travelbookingbackend.common.exception.UserDoesnotExistsExcept
 import com.example.travelbookingbackend.profileservice.mapper.UserMapper;
 import com.example.travelbookingbackend.profileservice.repository.UserRepo;
 import com.google.cloud.storage.*;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.cloud.StorageClient;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.net.URL;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -42,6 +46,13 @@ public class UserService {
         if(isExisting)
             throw new UserAlreadyExistsException("User with "+ user.getUid() +" uid already exists");
         User createdUser = userRepo.save(user);
+        try {
+            setUserRole(createdUser.getUid(), Role.USER);
+        } catch (FirebaseAuthException e) {
+            log.error("Error while adding user claim in firebase {}",e.getMessage());
+            //todo:need to add good exception for usuful error handling
+            throw new RuntimeException(e);
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(userMapper.toDto(createdUser));
     }
 
@@ -130,5 +141,11 @@ public class UserService {
         URL signedUrl = StorageOptions.getDefaultInstance().getService()
                 .signUrl(blobInfo, 1, TimeUnit.HOURS, Storage.SignUrlOption.withV4Signature());
         return signedUrl.toString();
+    }
+
+    public void setUserRole(String firebaseUid, Role role) throws FirebaseAuthException {
+        Map<String, Object> claims = Map.of("role", role.toString());
+
+        FirebaseAuth.getInstance().setCustomUserClaims(firebaseUid, claims);
     }
 }

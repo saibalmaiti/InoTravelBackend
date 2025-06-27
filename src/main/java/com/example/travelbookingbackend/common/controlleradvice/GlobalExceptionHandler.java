@@ -1,9 +1,6 @@
-package com.example.travelbookingbackend.profileservice.controlleradvice;
+package com.example.travelbookingbackend.common.controlleradvice;
 
-import com.example.travelbookingbackend.common.exception.FileValidationException;
-import com.example.travelbookingbackend.common.exception.UnAuthorizedAccessException;
-import com.example.travelbookingbackend.common.exception.UserAlreadyExistsException;
-import com.example.travelbookingbackend.common.exception.UserDoesnotExistsException;
+import com.example.travelbookingbackend.common.exception.*;
 import com.example.travelbookingbackend.userquery.exception.DuplicateOpenQueryException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -41,8 +38,8 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", "Conflict", "message", ex.getMessage()));
     }
 
-    @ExceptionHandler({ UserDoesnotExistsException.class })
-    public ResponseEntity<?> handleUserDoesNotExistsExists(Exception ex) {
+    @ExceptionHandler({ UserDoesnotExistsException.class, PartnerDoesNotExsistException.class })
+    public ResponseEntity<?> handleUserAndPartnerDoesNotExistsExists(Exception ex) {
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(Map.of("error", "Not Found", "message", ex.getMessage()));
