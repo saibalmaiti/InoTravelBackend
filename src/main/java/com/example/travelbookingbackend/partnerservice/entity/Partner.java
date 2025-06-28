@@ -42,9 +42,4 @@ public class Partner {
     @UpdateTimestamp
     private LocalDateTime updatedAt;
 
-//    @OneToMany(mappedBy = "partner", cascade = CascadeType.ALL, orphanRemoval = true)
-//    private List<Hotel> hotels = new ArrayList<>();
-//
-//    @OneToMany(mappedBy = "partner", cascade = CascadeType.ALL, orphanRemoval = true)
-//    private List<Car> cars = new ArrayList<>();
 }
