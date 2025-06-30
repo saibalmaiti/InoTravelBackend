@@ -39,7 +39,7 @@ public class UserService {
 
     private final UserRepo userRepo;
     private final UserMapper userMapper;
-
+    @Transactional
     public ResponseEntity<UserDTO> createUser(UserDTO userDTO) {
         User user = userMapper.toEntity(userDTO);
         boolean isExisting = userRepo.findById(user.getUid()).isPresent();
