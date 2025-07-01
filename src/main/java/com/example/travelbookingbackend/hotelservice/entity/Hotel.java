@@ -72,9 +72,8 @@ public class Hotel {
     @OneToMany(mappedBy = "hotel", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<NearbyAttraction> nearbyAttractions = new ArrayList<>();
 
-    // Will be added later — keep reference for now
-//    @OneToMany(mappedBy = "hotel", cascade = CascadeType.ALL, orphanRemoval = true)
-//    private List<Room> rooms = new ArrayList<>();
+    @OneToMany(mappedBy = "hotel", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<Room> rooms = new ArrayList<>();
 
     // Ratings (one-to-many if you allow multiple user ratings)
 //    @OneToMany(mappedBy = "hotel", cascade = CascadeType.ALL, orphanRemoval = true)

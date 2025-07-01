@@ -42,7 +42,7 @@ public class UserQueryService {
     private final ResponseUserQueryMapper responseUserQueryMapper;
 
 
-    public ResponseEntity<String> createQuery(CreateUserQueryDTO createUserQueryDTO, String requestUid, QueryType queryType) {
+    public ResponseUserQueryDTO createQuery(CreateUserQueryDTO createUserQueryDTO, String requestUid, QueryType queryType) {
         UserQuery userQuery = userQueryMapper.toEntity(createUserQueryDTO);
         //auth user query
         if(requestUid != null) {
@@ -70,9 +70,9 @@ public class UserQueryService {
         userQuery.setStatus(QueryStatus.OPEN);
         userQuery.setQueryType(queryType);
         userQuery.setTicketId(generateTicketId());
-        UserQuery savedUserQuery = userQueryRepo.save(userQuery);
         try {
-            return ResponseEntity.status(HttpStatus.CREATED).body(savedUserQuery.getTicketId());
+            UserQuery savedUserQuery = userQueryRepo.save(userQuery);
+            return responseUserQueryMapper.toResponseUserQueryDTO(savedUserQuery);
         } catch (Exception e) {
             log.error("Error creating user query {}", e.getMessage());
             throw new RuntimeException("Error creating user query " + e.getMessage());

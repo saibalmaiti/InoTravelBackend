@@ -20,6 +20,7 @@ import java.util.Set;
 @Mapper(componentModel = "spring")
 public interface HotelMapper {
 
+    @Mapping(target = "rooms", ignore = true)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "partner", ignore = true)
     @Mapping(target = "location", ignore = true)

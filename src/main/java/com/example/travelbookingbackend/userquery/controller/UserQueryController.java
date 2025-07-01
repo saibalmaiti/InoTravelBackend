@@ -8,6 +8,7 @@ import com.example.travelbookingbackend.userquery.service.UserQueryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -21,9 +22,9 @@ public class UserQueryController {
     private final UserQueryService userQueryService;
 
     @PostMapping("/create-query")
-    public ResponseEntity<String> createQuery(@Valid @RequestBody CreateUserQueryDTO createUserQueryDTO) {
+    public ResponseEntity<ResponseUserQueryDTO> createQuery(@Valid @RequestBody CreateUserQueryDTO createUserQueryDTO) {
         String tokenUid = getTokenUid();
-        return userQueryService.createQuery(createUserQueryDTO, tokenUid, QueryType.GENERIC);
+        return ResponseEntity.status(HttpStatus.CREATED).body(userQueryService.createQuery(createUserQueryDTO, tokenUid, QueryType.GENERIC));
     }
 
     @GetMapping("/get-queries-for-user")
