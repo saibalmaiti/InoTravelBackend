@@ -77,7 +77,7 @@ public class UserService {
             throw new IllegalArgumentException("User ID cannot be null or empty");
         User user = userRepo.findById(uid)
                 .orElseThrow(() -> new UserDoesnotExistsException("User doesn't exists"));
-        if(!user.getImageUrl().matches("^(https?|ftp)://[^\\s/$.?#].[^\\s]*$"))
+        if(user.getImageUrl() != null && !user.getImageUrl().matches("^(https?|ftp)://[^\\s/$.?#].[^\\s]*$"))
             user.setImageUrl(generateSignedUrl(user.getImageUrl()));
         return ResponseEntity.ok(userMapper.toDto(user));
     }
