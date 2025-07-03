@@ -1,0 +1,51 @@
+package com.example.travelbookingbackend.hotelservice.repo;
+
+import com.example.travelbookingbackend.common.enums.LedgerStatus;
+import com.example.travelbookingbackend.hotelservice.entity.RoomBookingLedger;
+import jakarta.transaction.Transactional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDate;
+import java.util.List;
+@Repository
+public interface RoomBookingLedgerRepo extends JpaRepository<RoomBookingLedger, Long> {
+
+    @Query("SELECT rl FROM RoomBookingLedger rl WHERE rl.room.id = :roomId AND rl.bookingDate BETWEEN :checkIn AND :checkOut")
+    List<RoomBookingLedger> findLedgersForRoomAndDateRange(
+            @Param("roomId") Long roomId,
+            @Param("checkIn") LocalDate checkIn,
+            @Param("checkOut") LocalDate checkOut
+    );
+
+    @Query("SELECT COALESCE(SUM(rl.bookedCount), 0) FROM RoomBookingLedger rl " +
+            "WHERE rl.room.id = :roomId AND rl.bookingDate = :date AND rl.status IN :statuses")
+    int getTotalBookedCountByRoomIdAndDateAndStatusIn(Long roomId, LocalDate date, List<LedgerStatus> statuses);
+
+    @Modifying
+    @Transactional
+    @Query(value = """
+        INSERT INTO room_booking_ledger (
+            room_id, booking_id, booking_date, booked_count, status, created_at, updated_at
+        )
+        VALUES (
+            :roomId, :bookingId, :bookingDate, :bookedCount, :status, now(), now()
+        )
+        ON CONFLICT (room_id, booking_date, status)
+        DO UPDATE SET 
+            booked_count = room_booking_ledger.booked_count + EXCLUDED.booked_count,
+            updated_at = now()
+        """, nativeQuery = true)
+    void upsertLedger(
+            @Param("roomId") Long roomId,
+            @Param("bookingId") Long bookingId,
+            @Param("bookingDate") LocalDate bookingDate,
+            @Param("bookedCount") int bookedCount,
+            @Param("status") String status
+    );
+
+
+}

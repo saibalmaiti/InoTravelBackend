@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class BookingResponseDTO {
-    private Long bookingId;
+    private String bookingId;
     private String razorpayOrderId;
     private String status; // PENDING initially
     private double amount;

@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "room_booking_ledger", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"room_id", "booking_date"})
+    @UniqueConstraint(columnNames = {"room_id", "booking_date","status"})
 })
 @NoArgsConstructor
 @AllArgsConstructor

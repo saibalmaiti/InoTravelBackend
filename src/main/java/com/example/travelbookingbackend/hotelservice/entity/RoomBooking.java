@@ -34,6 +34,9 @@ public class RoomBooking {
     private int numberOfRooms;
 
     @Column(nullable = false)
+    private int numberOfGuests;
+
+    @Column(nullable = false)
     private LocalDate checkIn;
 
     @Column(nullable = false)

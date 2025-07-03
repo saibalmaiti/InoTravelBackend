@@ -63,7 +63,7 @@ public class UserQueryService {
             else
                 existingQuery = userQueryRepo.findByEmailAndStatus(userQuery.getEmail(), QueryStatus.OPEN);
             if(existingQuery.isPresent())
-                throw new DuplicateOpenQueryException("An open query already exists for this phone/email with query id " + existingQuery.get().getId().toString());
+                throw new DuplicateOpenQueryException("An open query already exists for this phone/email with query id " + existingQuery.get().getTicketId());
         }
 
         //set query type
