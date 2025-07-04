@@ -49,10 +49,11 @@ public class PartnerHotelService {
         }
 
         // 2. Handle Location (check existing or create new)
-        Location location = locationRepo.findByStateAndDistrictAndCityAndPincode(
+        Location location = locationRepo.findByStateAndDistrictAndCityAndAreaAndPincode(
                 createHotelRequest.getLocation().getState(),
                 createHotelRequest.getLocation().getDistrict(),
                 createHotelRequest.getLocation().getCity(),
+                createHotelRequest.getLocation().getArea(),
                 createHotelRequest.getLocation().getPincode()
         ).orElseGet(() -> {
             Location newLoc = hotelMapper.toLocationEntity(createHotelRequest.getLocation());
@@ -119,8 +120,8 @@ public class PartnerHotelService {
         //location update
         if (request.getLocation() != null) {
             LocationDTO loc = request.getLocation();
-            Location location = locationRepo.findByStateAndDistrictAndCityAndPincode(
-                    loc.getState(), loc.getDistrict(), loc.getCity(), loc.getPincode()
+            Location location = locationRepo.findByStateAndDistrictAndCityAndAreaAndPincode(
+                    loc.getState(), loc.getDistrict(), loc.getCity(), loc.getArea(), loc.getPincode()
             ).orElseGet(() -> {
                 Location newLoc = new Location();
                 newLoc.setState(loc.getState());
