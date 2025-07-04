@@ -103,7 +103,13 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("error", "Validation Failed", "message", ex.getMessage()));
     }
-
+    @ExceptionHandler(PaymentProcessingException.class)
+    public ResponseEntity<?> handlePaymentProcessingException(PaymentProcessingException ex) {
+        log.warn("Payment processing failed: {}", ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", "Payment Failed", "message", ex.getMessage()));
+    }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<?> handleGenericException(Exception ex) {
         log.error("Unexpected error", ex);

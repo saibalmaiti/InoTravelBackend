@@ -11,6 +11,8 @@ public class LocationDTO {
     private String district;
     @NotBlank(message = "city should not be blank")
     private String city;
+    @NotBlank(message = "Area should not be blank")
+    private String area;
     @NotBlank(message = "pincode should not be blank")
     private String pincode;
 }

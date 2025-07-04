@@ -28,5 +28,8 @@ public class Location {
     private String city;
 
     @Column(nullable = false)
+    private String area;
+
+    @Column(nullable = false)
     private String pincode;
 }

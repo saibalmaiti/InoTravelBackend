@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+
 @Repository
 public interface RoomBookingLedgerRepo extends JpaRepository<RoomBookingLedger, Long> {
 
@@ -25,20 +26,33 @@ public interface RoomBookingLedgerRepo extends JpaRepository<RoomBookingLedger, 
             "WHERE rl.room.id = :roomId AND rl.bookingDate = :date AND rl.status IN :statuses")
     int getTotalBookedCountByRoomIdAndDateAndStatusIn(Long roomId, LocalDate date, List<LedgerStatus> statuses);
 
+    @Query("""
+                SELECT rl.room.id, rl.bookingDate, SUM(rl.bookedCount)
+                FROM RoomBookingLedger rl
+                WHERE rl.room.id IN :roomIds
+                  AND rl.bookingDate IN :bookingDates
+                  AND rl.status IN :statuses
+                GROUP BY rl.room.id, rl.bookingDate
+            """)
+    List<Object[]> getBookedCountsGroupedByRoomAndDate(
+            @Param("roomIds") List<Long> roomIds,
+            @Param("bookingDates") List<LocalDate> bookingDates,
+            @Param("statuses") List<LedgerStatus> statuses);
+
     @Modifying
     @Transactional
     @Query(value = """
-        INSERT INTO room_booking_ledger (
-            room_id, booking_id, booking_date, booked_count, status, created_at, updated_at
-        )
-        VALUES (
-            :roomId, :bookingId, :bookingDate, :bookedCount, :status, now(), now()
-        )
-        ON CONFLICT (room_id, booking_date, status)
-        DO UPDATE SET 
-            booked_count = room_booking_ledger.booked_count + EXCLUDED.booked_count,
-            updated_at = now()
-        """, nativeQuery = true)
+            INSERT INTO room_booking_ledger (
+                room_id, booking_id, booking_date, booked_count, status, created_at, updated_at
+            )
+            VALUES (
+                :roomId, :bookingId, :bookingDate, :bookedCount, :status, now(), now()
+            )
+            ON CONFLICT (room_id, booking_date, status)
+            DO UPDATE SET 
+                booked_count = room_booking_ledger.booked_count + EXCLUDED.booked_count,
+                updated_at = now()
+            """, nativeQuery = true)
     void upsertLedger(
             @Param("roomId") Long roomId,
             @Param("bookingId") Long bookingId,

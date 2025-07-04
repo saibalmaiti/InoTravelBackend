@@ -2,21 +2,14 @@ package com.example.travelbookingbackend.hotelservice.service;
 
 import com.example.travelbookingbackend.common.enums.BookingStatus;
 import com.example.travelbookingbackend.common.enums.LedgerStatus;
-import com.example.travelbookingbackend.common.exception.BookingProcessingException;
-import com.example.travelbookingbackend.common.exception.InvalidRequestException;
-import com.example.travelbookingbackend.common.exception.ResourceNotFoundException;
-import com.example.travelbookingbackend.common.exception.RoomUnavailableException;
-import com.example.travelbookingbackend.hotelservice.dto.BookingResponseDTO;
-import com.example.travelbookingbackend.hotelservice.dto.CreateBookingRequest;
-import com.example.travelbookingbackend.hotelservice.entity.Hotel;
-import com.example.travelbookingbackend.hotelservice.entity.Room;
-import com.example.travelbookingbackend.hotelservice.entity.RoomBooking;
-import com.example.travelbookingbackend.hotelservice.entity.RoomBookingLedger;
+import com.example.travelbookingbackend.common.exception.*;
+import com.example.travelbookingbackend.common.util.RazorpayUtil;
+import com.example.travelbookingbackend.hotelservice.dto.*;
+import com.example.travelbookingbackend.hotelservice.entity.*;
 import com.example.travelbookingbackend.hotelservice.mapper.BookingMapper;
-import com.example.travelbookingbackend.hotelservice.repo.HotelRepo;
-import com.example.travelbookingbackend.hotelservice.repo.RoomBookingLedgerRepo;
-import com.example.travelbookingbackend.hotelservice.repo.RoomBookingRepo;
-import com.example.travelbookingbackend.hotelservice.repo.RoomRepo;
+import com.example.travelbookingbackend.hotelservice.repo.*;
+import com.razorpay.Order;
+import com.razorpay.RazorpayException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,8 +21,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -39,9 +33,12 @@ public class PrivateRoomBookingService {
     private final HotelRepo hotelRepo;
     private final RoomBookingRepo roomBookingRepo;
     private final RoomBookingLedgerRepo roomBookingLedgerRepo;
+    private final BookingGroupRepo bookingGroupRepo;
+    private final RoomBookingV2Repo roomBookingV2Repo;
+    private final RoomBookingLedgeV2rRepo roomBookingLedgeV2rRepo;
     private final BookingMapper bookingMapper;
+    private final RazorpayUtil razorpayUtil;
 
-    //need to add razorpayclient later
     @Transactional
     public BookingResponseDTO bookRoom(CreateBookingRequest request, String uid, Long hotelId) {
         try {
@@ -82,14 +79,8 @@ public class PrivateRoomBookingService {
             //generate a booking id
             String bookingCode = generateBookingId();
 
-            // todo:Razorpay order creation
-            //        JSONObject options = new JSONObject();
-            //        options.put("amount", totalAmount * 100); // in paise
-            //        options.put("currency", "INR");
-            //        options.put("receipt", "order_rcptid_" + booking.getId());
-            //        options.put("payment_capture", 1);
-            //        Order razorpayOrder = razorpayClient.Orders.create(options);
-
+            //Razorpay order creation
+            Order razorpayOrder = razorpayUtil.createOrder((int) (totalAmount*100), "INR", bookingCode);
 
             //create a room booking
             RoomBooking roomBooking = bookingMapper.toEntity(request);
@@ -98,7 +89,7 @@ public class PrivateRoomBookingService {
             roomBooking.setStatus(BookingStatus.PENDING);
             roomBooking.setTotalPrice(totalAmount);
             roomBooking.setBookingCode(bookingCode);
-            //        roomBooking.setRazorpayOrderId(razorpayOrder.get("id"));
+            roomBooking.setRazorpayOrderId(razorpayOrder.get("id"));
             RoomBooking createdBooking = roomBookingRepo.save(roomBooking);
             log.info("Booking created: {}", createdBooking.getBookingCode());
 
@@ -112,12 +103,150 @@ public class PrivateRoomBookingService {
 
             return bookingMapper.toDto(createdBooking);
         } catch (ResourceNotFoundException | RoomUnavailableException | InvalidRequestException e) {
-            log.warn("Booking failed: {}", e.getMessage());
+            log.error("Booking failed: {}", e.getMessage());
             throw e;
         } catch (DataIntegrityViolationException e) {
             log.error("Ledger constraint violation or duplicate insert: {}", e.getMessage(), e);
             throw new RoomUnavailableException("Selected rooms are no longer available. Please try again.");
+        } catch (RazorpayException e) {
+            log.error("Razorpay order creation failed: {}", e.getMessage());
+            throw new PaymentProcessingException(e.getMessage());
+        } catch (Exception e) {
+            log.error("Unexpected error during booking", e);
+            throw new BookingProcessingException("An error occurred while processing your booking. Please try again.");
+        }
+    }
 
+    @Transactional
+    public BookingGroupResponseDTO bookRoomGroup(CreateBookingGroupRequest request, String uid, Long hotelId) {
+        try {
+            List<CreateBookingRequest> roomRequests = request.getRoomBookings();
+            // STEP 1: Extract common check-in and check-out dates
+            LocalDate checkIn = roomRequests.get(0).getCheckInDate();
+            LocalDate checkOut = roomRequests.get(0).getCheckOutDate();
+            if (checkIn == null || checkOut == null || checkIn.isAfter(checkOut) || checkIn.isBefore(LocalDate.now()) || checkIn.isEqual(checkOut)) {
+                throw new InvalidRequestException("Invalid check-in or check-out dates");
+            }
+            List<LocalDate> dates = checkIn.datesUntil(checkOut).toList();
+
+            // STEP 2: Collect room IDs and fetch all rooms
+            Set<Long> roomIds = roomRequests.stream()
+                    .map(CreateBookingRequest::getRoomId)
+                    .collect(Collectors.toSet());
+
+            Map<Long, Room> roomMap = roomRepo.findAllById(roomIds).stream()
+                    .collect(Collectors.toMap(Room::getId, Function.identity()));
+
+            // STEP 3: Validate each room
+            for (CreateBookingRequest r : roomRequests) {
+                Room room = roomMap.get(r.getRoomId());
+                if (room == null) {
+                    throw new ResourceNotFoundException("Room not found with ID: " + r.getRoomId());
+                }
+                if (!room.getHotel().getId().equals(hotelId)) {
+                    throw new InvalidRequestException("Room " + r.getRoomId() + " does not belong to the given hotel");
+                }
+            }
+
+            //4. Preload booked count in bulk
+            List<Object[]> bookedData = roomBookingLedgeV2rRepo.getBookedCountsGroupedByRoomAndDate(
+                    new ArrayList<>(roomIds), dates, List.of(LedgerStatus.PENDING, LedgerStatus.CONFIRMED)
+            );
+            Map<String, Integer> roomDateCountMap = new HashMap<>();
+            for (Object[] row : bookedData) {
+                Long roomId = (Long) row[0];
+                LocalDate date = (LocalDate) row[1];
+                Long count = (Long) row[2];
+                roomDateCountMap.put(roomId + "_" + date, count.intValue());
+            }
+            for (CreateBookingRequest r : roomRequests) {
+                Room room = roomMap.get(r.getRoomId());
+                for (LocalDate date : dates) {
+                    String key = room.getId() + "_" + date;
+                    int alreadyBooked = roomDateCountMap.getOrDefault(key, 0);
+                    if (alreadyBooked + r.getNumberOfRooms() > room.getTotalRooms()) {
+                        throw new RoomUnavailableException("Only " + (room.getTotalRooms() - alreadyBooked) +
+                                " rooms available for Room ID " + room.getId() + " on " + date);
+                    }
+                }
+            }
+
+            // 5.Calculate total price
+            long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
+            double totalPrice = 0.0;
+            for (CreateBookingRequest r : roomRequests) {
+                Room room = roomMap.get(r.getRoomId());
+                BigDecimal price = room.getPricePerNight()
+                        .multiply(BigDecimal.valueOf(r.getNumberOfRooms()))
+                        .multiply(BigDecimal.valueOf(nights));
+                totalPrice += price.doubleValue();
+            }
+
+            //6. Razorpay order creation
+            String bookingGroupCode = generateBookingGroupCode();
+            Order razorpayOrder = razorpayUtil.createOrder((int) (totalPrice*100), "INR", bookingGroupCode);
+
+            // 7. Create BookingGroup
+            BookingGroup group = new BookingGroup();
+            group.setBookingGroupCode(bookingGroupCode);
+            group.setUserId(uid);
+            group.setTotalPrice(totalPrice);
+            group.setStatus(BookingStatus.PENDING);
+            group.setRazorpayOrderId(razorpayOrder.get("id"));
+            BookingGroup savedGroup = bookingGroupRepo.save(group);
+
+            // 8.Create RoomBookings
+            List<RoomBookingV2> roomBookings = new ArrayList<>();
+            for (CreateBookingRequest r : roomRequests) {
+                Room room = roomMap.get(r.getRoomId());
+                RoomBookingV2 rb = new RoomBookingV2();
+                rb.setBookingCode(generateBookingId());
+                rb.setRoom(room);
+                rb.setBookingGroup(savedGroup);
+                rb.setCheckIn(checkIn);
+                rb.setCheckOut(checkOut);
+                rb.setNumberOfRooms(r.getNumberOfRooms());
+                rb.setNumberOfGuests(r.getNumberOfGuests());
+                rb.setUid(uid);
+                rb.setStatus(BookingStatus.PENDING);
+                rb.setTotalPrice(room.getPricePerNight()
+                        .multiply(BigDecimal.valueOf(r.getNumberOfRooms()))
+                        .multiply(BigDecimal.valueOf(nights)).doubleValue());
+                roomBookings.add(rb);
+            }
+            roomBookingV2Repo.saveAll(roomBookings);
+
+            // 9. Create ledger entries
+            int count = 0;
+            for (RoomBookingV2 rb : roomBookings) {
+                for (LocalDate date : dates) {
+                    roomBookingLedgeV2rRepo.upsertLedger(
+                            rb.getRoom().getId(),
+                            rb.getId(),
+                            date,
+                            rb.getNumberOfRooms(),
+                            LedgerStatus.PENDING.name()
+                    );
+                    count++;
+                }
+            }
+            log.info(" {} : Ledger entries created", count);
+            BookingGroupResponseDTO bookingGroupResponseDTO = new BookingGroupResponseDTO();
+            bookingGroupResponseDTO.setBookingGroupCode(savedGroup.getBookingGroupCode());
+            bookingGroupResponseDTO.setStatus(savedGroup.getStatus().name());
+            bookingGroupResponseDTO.setTotalAmount(savedGroup.getTotalPrice());
+            bookingGroupResponseDTO.setRazorpayOrderId(savedGroup.getRazorpayOrderId());
+            bookingGroupResponseDTO.setRoomBookings(roomIds.stream().toList());
+            return bookingGroupResponseDTO;
+        } catch (ResourceNotFoundException | RoomUnavailableException | InvalidRequestException e) {
+            log.error("Booking failed: {}", e.getMessage());
+            throw e;
+        } catch (DataIntegrityViolationException e) {
+            log.error("Ledger constraint violation or duplicate insert: {}", e.getMessage(), e);
+            throw new RoomUnavailableException("Selected rooms are no longer available. Please try again.");
+        } catch (RazorpayException e) {
+            log.error("Razorpay order creation failed: {}", e.getMessage());
+            throw new PaymentProcessingException(e.getMessage());
         } catch (Exception e) {
             log.error("Unexpected error during booking", e);
             throw new BookingProcessingException("An error occurred while processing your booking. Please try again.");
@@ -127,6 +256,11 @@ public class PrivateRoomBookingService {
     private String generateBookingId() {
         String date = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE); // yyyyMMdd
         String randomPart = RandomStringUtils.randomAlphanumeric(6).toUpperCase();
-        return "HBK-" + date + "-" + randomPart;
+        return "RBK-" + date + "-" + randomPart;
+    }
+    private String generateBookingGroupCode() {
+        String date = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE); // yyyyMMdd
+        String randomPart = RandomStringUtils.randomAlphanumeric(6).toUpperCase();
+        return "HBG-" + date + "-" + randomPart;
     }
 }
