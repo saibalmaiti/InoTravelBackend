@@ -79,9 +79,13 @@ public class UserQueryService {
         }
     }
 
-    public PaginatedResponse<ResponseUserQueryDTO> getUserQueries(String uid, int page, int size) {
+    public PaginatedResponse<ResponseUserQueryDTO> getUserQueries(String uid, int page, int size, QueryStatus queryStatus) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Page<UserQuery> queryPage = userQueryRepo.findByUser_Uid(uid, pageable);
+        Page<UserQuery> queryPage;
+        if(queryStatus == null)
+            queryPage = userQueryRepo.findByUser_Uid(uid, pageable);
+        else
+            queryPage = userQueryRepo.findByUser_UidAndStatus(uid, queryStatus, pageable);
         return responseUserQueryMapper.toPaginatedResponse(queryPage);
     }
 

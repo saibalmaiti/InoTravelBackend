@@ -139,7 +139,7 @@ public class UserService {
     private String generateSignedUrl(String filePath) {
         BlobInfo blobInfo = BlobInfo.newBuilder(BUCKET_NAME, filePath).build();
         URL signedUrl = StorageOptions.getDefaultInstance().getService()
-                .signUrl(blobInfo, 1, TimeUnit.HOURS, Storage.SignUrlOption.withV4Signature());
+                .signUrl(blobInfo, 168, TimeUnit.HOURS, Storage.SignUrlOption.withV4Signature());
         return signedUrl.toString();
     }
 

@@ -25,6 +25,8 @@ public class UserDTO {
     private String phoneNumber;
     private String imageUrl;
 
+    private String address;
+
     private Role role;
     private LocalDateTime createdAt;
 }

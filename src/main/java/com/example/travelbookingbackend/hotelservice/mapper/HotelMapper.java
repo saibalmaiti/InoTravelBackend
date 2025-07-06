@@ -1,5 +1,6 @@
 package com.example.travelbookingbackend.hotelservice.mapper;
 
+import com.example.travelbookingbackend.common.dto.PaginatedResponse;
 import com.example.travelbookingbackend.common.entity.Location;
 import com.example.travelbookingbackend.common.enums.MediaType;
 import com.example.travelbookingbackend.hotelservice.dto.*;
@@ -9,9 +10,12 @@ import com.example.travelbookingbackend.hotelservice.entity.Hotel;
 import com.example.travelbookingbackend.hotelservice.entity.HotelMedia;
 import com.example.travelbookingbackend.hotelservice.entity.HotelTag;
 import com.example.travelbookingbackend.hotelservice.entity.NearbyAttraction;
+import com.example.travelbookingbackend.userquery.dto.ResponseUserQueryDTO;
+import com.example.travelbookingbackend.userquery.entity.UserQuery;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
+import org.springframework.data.domain.Page;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -89,4 +93,34 @@ public interface HotelMapper {
 
         return mediaList;
     }
+
+    //for search
+    @Mapping(target = "description", source = "about")
+    @Mapping(source = "location.state", target = "state")
+    @Mapping(source = "location.district", target = "district")
+    @Mapping(source = "location.city", target = "city")
+    @Mapping(source = "location.area", target = "area")
+    @Mapping(source = "location.pincode", target = "pincode")
+    @Mapping(target = "photoUrls", expression = "java(getFirstFiveImageUrls(hotel))")
+    @Mapping(target = "startingPrice", expression = "java(getStartingRoomPrice(hotel))")
+    @Mapping(target = "available", ignore = true)// Will be set in service
+    @Mapping(target = "tags", ignore = true)
+    HotelSearchResultDTO toHotelSearchResultDTO(Hotel hotel);
+
+    default List<String> getFirstFiveImageUrls(Hotel hotel) {
+        return hotel.getMediaList().stream()
+                .filter(media -> media.getType().equals(MediaType.IMAGE))
+                .limit(5)
+                .map(HotelMedia::getMediaUrl)
+                .toList();
+    }
+
+    default double getStartingRoomPrice(Hotel hotel) {
+        return hotel.getRooms().stream()
+                .map(room -> room.getPricePerNight().doubleValue())
+                .min(Double::compareTo)
+                .orElse(0.0);
+    }
+
+
 }
