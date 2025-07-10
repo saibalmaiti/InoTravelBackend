@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 @Slf4j
@@ -25,7 +26,7 @@ public class PartnerRoomService {
     private final HotelRepo hotelRepo;
     private final RoomMapper roomMapper;
     @Transactional
-    public void addRome(String uid, Long hotelId, CreateRoomRequest request) {
+    public void addRooms(String uid, Long hotelId, List<CreateRoomRequest> request) {
         // 1. Validate hotel
         Hotel hotel = hotelRepo.findById(hotelId)
                 //todo:need custom exception
@@ -33,14 +34,19 @@ public class PartnerRoomService {
         if (!hotel.getPartner().getId().equals(uid)) {
             throw new UnAuthorizedAccessException("You cannot add room for this hotel");
         }
-        if (roomRepo.existsByHotelIdAndNameIgnoreCase(hotelId, request.getName())) {
-            //todo:need custom exception
-            throw new IllegalArgumentException("Room with name '" + request.getName() + "' already exists in this hotel.");
+        List<Room> roomList = new ArrayList<>();
+        for(CreateRoomRequest roomRequest : request) {
+            if (roomRepo.existsByHotelIdAndNameIgnoreCase(hotelId, roomRequest.getName())) {
+                //todo:need custom exception
+                throw new IllegalArgumentException("Room with name '" + roomRequest.getName() + "' already exists in this hotel.");
+            }
+            //2.Map
+            Room room = roomMapper.toEntity(roomRequest);
+            room.setHotel(hotel);
+            roomList.add(room);
         }
-        //2.Map & Save
-        Room room = roomMapper.toEntity(request);
-        room.setHotel(hotel);
-        roomRepo.save(room);
+        // 3.Save all list
+        roomRepo.saveAll(roomList);
 
     }
 

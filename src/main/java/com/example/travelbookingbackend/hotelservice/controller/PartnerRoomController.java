@@ -20,12 +20,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PartnerRoomController {
     private final PartnerRoomService partnerRoomService;
-    private final RoomRepo roomRepo;
 
     @PostMapping("/{hotelId}/rooms")
-    public ResponseEntity<?> addRoom(@PathVariable Long hotelId, @RequestBody @Valid CreateRoomRequest request) {
+    public ResponseEntity<?> addRoom(@PathVariable Long hotelId, @RequestBody @Valid List<CreateRoomRequest> request) {
         String uid = getTokenUid();
-        partnerRoomService.addRome(uid, hotelId, request);
+        partnerRoomService.addRooms(uid, hotelId, request);
         return new ResponseEntity<>(HttpStatus.CREATED);
     }
 

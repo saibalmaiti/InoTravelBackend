@@ -1,5 +1,6 @@
 package com.example.travelbookingbackend.hotelservice.controller;
 
+import com.example.travelbookingbackend.common.util.LocationService;
 import com.example.travelbookingbackend.hotelservice.dto.CreateHotelRequest;
 import com.example.travelbookingbackend.hotelservice.dto.HotelResponseDTO;
 import com.example.travelbookingbackend.hotelservice.dto.UpdateHotelRequest;
@@ -19,6 +20,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PartnerHotelController {
     private final PartnerHotelService partnerHotelService;
+    private final LocationService locationService;
 
     @PostMapping("/createhotel")
     public ResponseEntity<?> createHotel(@RequestBody @Valid CreateHotelRequest createHotelRequest) {
@@ -46,6 +48,11 @@ public class PartnerHotelController {
         String uid = getTokenUid();
         partnerHotelService.deleteHotel(hotelId, uid);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/get-area")
+    public ResponseEntity<List<String>> getAllArea() {
+        return ResponseEntity.ok(locationService.getAllArea());
     }
 
 
