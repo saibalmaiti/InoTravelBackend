@@ -50,6 +50,13 @@ public interface HotelMapper {
     @Mapping(source = "amenities", target = "amenities")
     HotelResponseDTO toHotelResponseDTO(Hotel hotel);
 
+    @Mapping(source = "mediaList", target = "imageUrls", qualifiedByName = "mapImages")
+    @Mapping(source = "mediaList", target = "videoUrl", qualifiedByName = "mapVideo")
+    @Mapping(source = "tags", target = "tags", qualifiedByName = "mapTags")
+    @Mapping(source = "amenities", target = "amenities")
+    @Mapping(target = "rooms", ignore = true)
+    PublicHotelResponseDTO toPublicHotelResponseDTO(Hotel hotel);
+
     @Named("mapImages")
     default List<String> mapImages(List<HotelMedia> mediaList) {
         return mediaList.stream()

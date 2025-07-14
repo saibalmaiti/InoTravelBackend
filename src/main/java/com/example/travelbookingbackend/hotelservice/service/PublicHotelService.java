@@ -2,13 +2,19 @@ package com.example.travelbookingbackend.hotelservice.service;
 
 import com.example.travelbookingbackend.common.dto.PaginatedResponse;
 import com.example.travelbookingbackend.common.entity.Location;
+import com.example.travelbookingbackend.common.enums.LedgerStatus;
 import com.example.travelbookingbackend.common.exception.InvalidRequestException;
 import com.example.travelbookingbackend.common.repo.LocationRepo;
+import com.example.travelbookingbackend.hotelservice.dto.HotelResponseDTO;
 import com.example.travelbookingbackend.hotelservice.dto.HotelSearchResultDTO;
+import com.example.travelbookingbackend.hotelservice.dto.PublicHotelResponseDTO;
+import com.example.travelbookingbackend.hotelservice.dto.RoomResponseDTO;
 import com.example.travelbookingbackend.hotelservice.entity.Hotel;
 import com.example.travelbookingbackend.hotelservice.entity.HotelTag;
+import com.example.travelbookingbackend.hotelservice.entity.Room;
 import com.example.travelbookingbackend.hotelservice.mapper.HotelMapper;
-import com.example.travelbookingbackend.hotelservice.repo.HotelRepo;
+import com.example.travelbookingbackend.hotelservice.mapper.RoomMapper;
+import com.example.travelbookingbackend.hotelservice.repo.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -16,9 +22,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -26,7 +33,10 @@ import java.util.Set;
 public class PublicHotelService {
     private final HotelRepo hotelRepo;
     private final LocationRepo locationRepo;
+    private final RoomRepo roomRepo;
+    private final RoomBookingLedgeV2rRepo roomBookingLedgerRepo;
     private final HotelMapper hotelMapper;
+    private final RoomMapper roomMapper;
 
     public PaginatedResponse<HotelSearchResultDTO> searchHotels(String locationKeyword, LocalDate checkIn, LocalDate checkOut,
                                                                 int requiredRooms, Pageable pageable) {
@@ -65,5 +75,72 @@ public class PublicHotelService {
                 hotelSearchResult.isLast()
         );
     }
+
+    public PublicHotelResponseDTO getHotelById(Long id, LocalDate checkIn, LocalDate checkOut) {
+        Hotel hotel = hotelRepo.findById(id).orElseThrow(
+                () -> new IllegalArgumentException("Hotel not found"));
+        List<Room> rooms = roomRepo.findByHotelId(id);
+        List<RoomResponseDTO> roomResponseDTOs = roomMapper.toDtoList(rooms);
+        Map<Long, Integer> availableRoomCounts = calculateMaxAvailableRoomsInRange(rooms, checkIn, checkOut);
+        log.info("Room Availability {} ", availableRoomCounts);
+        roomResponseDTOs.forEach(roomResponseDTO -> {roomResponseDTO.setTotalRooms(availableRoomCounts.get(roomResponseDTO.getId()));});
+        PublicHotelResponseDTO publicHotelResponseDTO = hotelMapper.toPublicHotelResponseDTO(hotel);
+        publicHotelResponseDTO.setRooms(roomResponseDTOs);
+        return publicHotelResponseDTO;
+    }
+
+    public List<String> getLocations() {
+        List<Location> locations = locationRepo.findAll();
+        return Stream.of(
+                        locations.stream().map(Location::getArea),
+                        locations.stream().map(Location::getCity),
+                        locations.stream().map(Location::getDistrict)
+                )
+                .flatMap(Function.identity()).distinct().collect(Collectors.toList());
+    }
+
+    private Map<Long, Integer> calculateMaxAvailableRoomsInRange(List<Room> rooms,
+                                                                 LocalDate checkIn,
+                                                                 LocalDate checkOut) {
+        List<Long> roomIds = rooms.stream().map(Room::getId).toList();
+
+        List<Object[]> ledgerSummaries = roomBookingLedgerRepo
+                .findBookedCountsForRoomsInRange(roomIds, checkIn, checkOut.minusDays(1),
+                        List.of(LedgerStatus.PENDING, LedgerStatus.CONFIRMED));
+
+        // Create map: roomId → (date → booked count)
+        Map<Long, Map<LocalDate, Integer>> roomToDateBookings = new HashMap<>();
+        for (Object[] summary : ledgerSummaries) {
+            roomToDateBookings
+                    .computeIfAbsent((Long) summary[0], k -> new HashMap<>())
+                    .put((LocalDate) summary[1], ((Long) summary[2]).intValue());
+        }
+
+        // Now compute available per room
+        Map<Long, Integer> roomIdToMinAvailableMap = new HashMap<>();
+
+        for (Room room : rooms) {
+            int total = room.getTotalRooms();
+            Long roomId = room.getId();
+            Map<LocalDate, Integer> dateToBooked = roomToDateBookings.getOrDefault(roomId, Map.of());
+
+            int minAvailable = Integer.MAX_VALUE;
+
+            for (LocalDate date : checkIn.datesUntil(checkOut).toList()) {
+                int booked = dateToBooked.getOrDefault(date, 0);
+                log.info("room id {} Booked {} on {}",roomId, booked, date);
+                int available = total - booked;
+                minAvailable = Math.min(minAvailable, available);
+
+                if (minAvailable == 0) break; // Early exit
+            }
+
+            roomIdToMinAvailableMap.put(roomId, minAvailable == Integer.MAX_VALUE ? total : minAvailable);
+        }
+
+        return roomIdToMinAvailableMap;
+    }
+
+
 
 }

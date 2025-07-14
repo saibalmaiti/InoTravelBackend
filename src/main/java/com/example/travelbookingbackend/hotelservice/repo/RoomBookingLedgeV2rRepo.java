@@ -62,5 +62,23 @@ public interface RoomBookingLedgeV2rRepo extends JpaRepository<RoomBookingLedger
             @Param("status") String status
     );
 
+    @Query("""
+    SELECT rbl.room.id AS roomId,
+           rbl.bookingDate AS bookingDate,
+           SUM(rbl.bookedCount) AS bookedCount
+    FROM RoomBookingLedgerV2 rbl
+    WHERE rbl.room.id IN :roomIds
+      AND rbl.bookingDate BETWEEN :startDate AND :endDate
+      AND rbl.status IN :statuses
+    GROUP BY rbl.room.id, rbl.bookingDate
+    """)
+    List<Object[]> findBookedCountsForRoomsInRange(
+            @Param("roomIds") List<Long> roomIds,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("statuses") List<LedgerStatus> statuses
+    );
+
+
 
 }

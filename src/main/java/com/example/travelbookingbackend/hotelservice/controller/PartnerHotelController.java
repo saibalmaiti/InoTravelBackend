@@ -25,8 +25,8 @@ public class PartnerHotelController {
     @PostMapping("/createhotel")
     public ResponseEntity<?> createHotel(@RequestBody @Valid CreateHotelRequest createHotelRequest) {
         String uid = getTokenUid();
-        partnerHotelService.createHotel(createHotelRequest, uid);
-        return new ResponseEntity<>(HttpStatus.CREATED);
+        long hotel_Id = partnerHotelService.createHotel(createHotelRequest, uid);
+        return ResponseEntity.status(HttpStatus.CREATED).body(hotel_Id);
     }
 
     @GetMapping("/gethotels")

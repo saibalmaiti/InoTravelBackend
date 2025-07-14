@@ -40,7 +40,7 @@ public class PartnerHotelService {
     private final HotelRepo hotelRepo;
 
     @Transactional
-    public void createHotel(CreateHotelRequest createHotelRequest, String uid) {
+    public long createHotel(CreateHotelRequest createHotelRequest, String uid) {
         //1. Get Partner details and validate if partner is verified
         Partner partner = partnerRepository.findById(uid).orElseThrow(
                 ()-> new PartnerDoesNotExsistException("Partner with this token does not exists"));
@@ -92,7 +92,8 @@ public class PartnerHotelService {
                 }).toList();
         hotel.setNearbyAttractions(attractions);
 
-        hotelRepo.save(hotel);
+        Hotel savedHotel =  hotelRepo.save(hotel);
+        return savedHotel.getId();
     }
 
     public List<HotelResponseDTO> getHotelsByPartner(String partnerId) {
