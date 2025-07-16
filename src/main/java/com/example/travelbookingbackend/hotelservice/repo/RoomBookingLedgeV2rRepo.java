@@ -63,15 +63,15 @@ public interface RoomBookingLedgeV2rRepo extends JpaRepository<RoomBookingLedger
     );
 
     @Query("""
-    SELECT rbl.room.id AS roomId,
-           rbl.bookingDate AS bookingDate,
-           SUM(rbl.bookedCount) AS bookedCount
-    FROM RoomBookingLedgerV2 rbl
-    WHERE rbl.room.id IN :roomIds
-      AND rbl.bookingDate BETWEEN :startDate AND :endDate
-      AND rbl.status IN :statuses
-    GROUP BY rbl.room.id, rbl.bookingDate
-    """)
+            SELECT rbl.room.id AS roomId,
+                   rbl.bookingDate AS bookingDate,
+                   SUM(rbl.bookedCount) AS bookedCount
+            FROM RoomBookingLedgerV2 rbl
+            WHERE rbl.room.id IN :roomIds
+              AND rbl.bookingDate BETWEEN :startDate AND :endDate
+              AND rbl.status IN :statuses
+            GROUP BY rbl.room.id, rbl.bookingDate
+            """)
     List<Object[]> findBookedCountsForRoomsInRange(
             @Param("roomIds") List<Long> roomIds,
             @Param("startDate") LocalDate startDate,
@@ -79,6 +79,13 @@ public interface RoomBookingLedgeV2rRepo extends JpaRepository<RoomBookingLedger
             @Param("statuses") List<LedgerStatus> statuses
     );
 
+    @Modifying
+    @Transactional
+    @Query("""
+                DELETE FROM RoomBookingLedgerV2 rbl
+                WHERE rbl.bookedCount = 0
+            """)
+    void deleteAllZeroBookedCountEntries();
 
 
 }
