@@ -19,4 +19,5 @@ public interface BookingGroupRepo extends JpaRepository<BookingGroup, Long> {
 """)
     List<BookingGroup> findStalePendingBookings(@Param("cutoffTime") LocalDateTime cutoffTime);
 
+    List<BookingGroup> findByUserId(String uid);
 }

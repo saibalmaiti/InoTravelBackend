@@ -1,10 +1,7 @@
 package com.example.travelbookingbackend.hotelservice.controller;
 
 import com.example.travelbookingbackend.common.dto.PaymentConfirmationRequest;
-import com.example.travelbookingbackend.hotelservice.dto.BookingGroupResponseDTO;
-import com.example.travelbookingbackend.hotelservice.dto.BookingResponseDTO;
-import com.example.travelbookingbackend.hotelservice.dto.CreateBookingGroupRequest;
-import com.example.travelbookingbackend.hotelservice.dto.CreateBookingRequest;
+import com.example.travelbookingbackend.hotelservice.dto.*;
 import com.example.travelbookingbackend.hotelservice.service.PrivateRoomBookingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +10,8 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -37,8 +36,15 @@ public class PrivateHotelController {
     @PostMapping("/hotel/confirm-payment")
     public ResponseEntity<?> confirmHotelPayment(@RequestBody @Valid PaymentConfirmationRequest request) {
         String uid = getTokenUid();
-        privateRoomBookingService.confirmHotelPayment(request, uid);
-        return ResponseEntity.ok().body(Map.of("message", "Payment confirmation successful"));
+        LocalDateTime paidAt = privateRoomBookingService.confirmHotelPayment(request, uid);
+        return ResponseEntity.ok().body(Map.of("message", "Payment confirmation successful",
+                "paidAt", paidAt));
+    }
+
+    @GetMapping("/get-bookings")
+    public ResponseEntity<List<CombinedBookingResponseDTO>> getAllBookingsOfUser() {
+        String uid = getTokenUid();
+        return ResponseEntity.ok().body(privateRoomBookingService.getAllBookingsOfUser(uid));
     }
 
     private String getTokenUid() {

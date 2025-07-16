@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -266,7 +267,7 @@ public class PrivateRoomBookingService {
     }
 
     @Transactional
-    public void confirmHotelPayment(PaymentConfirmationRequest request, String uid) {
+    public LocalDateTime confirmHotelPayment(PaymentConfirmationRequest request, String uid) {
         try {
             // 1. Find BookingGroup by razorpayOrderId
             BookingGroup bookingGroup = bookingGroupRepo.findByRazorpayOrderId(request.getRazorpayOrderId())
@@ -280,7 +281,7 @@ public class PrivateRoomBookingService {
             // 3. Check if already confirmed by webhook(TOBE implemented)
             if (bookingGroup.getStatus() != BookingStatus.PENDING) {
                 log.info("Booking group already confirmed by webhook");
-                return;
+                throw new PaymentAlreadyProcessedException("Booking group already confirmed by webhook");
             }
 
             //todo: confirm PaymentId using razorpaysdk
@@ -294,7 +295,9 @@ public class PrivateRoomBookingService {
             }
 
             // 4. Update booking group and room booking status
+            LocalDateTime paidAt = LocalDateTime.now();
             bookingGroup.setStatus(BookingStatus.CONFIRMED);
+            bookingGroup.setPaidAt(paidAt);
             bookingGroup.setRazorpayPaymentId(request.getRazorpayPaymentId());
             bookingGroup.getRoomBookings().forEach(rb -> rb.setStatus(BookingStatus.CONFIRMED));
             List<RoomBookingV2> roomBookingList = bookingGroup.getRoomBookings();
@@ -323,16 +326,27 @@ public class PrivateRoomBookingService {
                 }
             }
             bookingGroupRepo.save(bookingGroup);
-
+            return paidAt;
         } catch (ResourceNotFoundException | UnAuthorizedAccessException | InvalidRequestException e) {
             log.error("Payment confirmation failed: {}", e.getMessage());
             throw e;
         } catch (RazorpayException e) {
             log.error("Razorpay payment validation failed: {}", e.getMessage());
             throw new PaymentProcessingException(e.getMessage());
+        } catch (PaymentAlreadyProcessedException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Unexpected error during confirming payment of id {} with issue {}",request.getRazorpayOrderId(), e.getMessage());
             throw new BookingProcessingException("An error occurred while confirming your booking payment. Please try again.");
         }
+    }
+
+    public List<CombinedBookingResponseDTO> getAllBookingsOfUser(String uid) {
+        List<BookingGroup> bookingGroups = bookingGroupRepo.findByUserId(uid);
+        if(bookingGroups.isEmpty())
+            throw new ResourceNotFoundException("No booking found under user");
+        return bookingGroups.stream()
+                .map(bookingMapper::toCombinedBookingResponseDTOWithDetails)
+                .toList();
     }
 }

@@ -38,6 +38,8 @@ public class BookingGroup {
 
     private String razorpayPaymentId;
 
+    private LocalDateTime paidAt;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 

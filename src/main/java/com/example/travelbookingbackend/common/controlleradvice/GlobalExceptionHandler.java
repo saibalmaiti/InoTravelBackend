@@ -110,6 +110,13 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("error", "Payment Failed", "message", ex.getMessage()));
     }
+    @ExceptionHandler(PaymentAlreadyProcessedException.class)
+    public ResponseEntity<?> handlePaymentAlreadyProcessedException(PaymentAlreadyProcessedException ex) {
+        log.warn(ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Payment Status Already Updated", "message", ex.getMessage()));
+    }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<?> handleGenericException(Exception ex) {
         log.error("Unexpected error", ex);
