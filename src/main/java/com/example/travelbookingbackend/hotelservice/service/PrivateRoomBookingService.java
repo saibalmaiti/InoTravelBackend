@@ -1,5 +1,6 @@
 package com.example.travelbookingbackend.hotelservice.service;
 
+import com.example.travelbookingbackend.common.dto.PaginatedResponse;
 import com.example.travelbookingbackend.common.dto.PaymentConfirmationRequest;
 import com.example.travelbookingbackend.common.enums.BookingStatus;
 import com.example.travelbookingbackend.common.enums.LedgerStatus;
@@ -16,6 +17,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -341,12 +346,27 @@ public class PrivateRoomBookingService {
         }
     }
 
-    public List<CombinedBookingResponseDTO> getAllBookingsOfUser(String uid) {
-        List<BookingGroup> bookingGroups = bookingGroupRepo.findByUserId(uid);
-        if(bookingGroups.isEmpty())
+    public PaginatedResponse<CombinedBookingResponseDTO> getAllBookingsOfUser(String uid, int page, int size, BookingStatus status) {
+        Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<BookingGroup> bookingGroupPage;
+        if (status != null) {
+            bookingGroupPage = bookingGroupRepo.findByUserIdAndStatus(uid, status, pageable);
+        } else {
+            bookingGroupPage = bookingGroupRepo.findByUserId(uid, pageable);
+        }
+        if(bookingGroupPage.isEmpty())
             throw new ResourceNotFoundException("No booking found under user");
-        return bookingGroups.stream()
+        List<CombinedBookingResponseDTO> content = bookingGroupPage.getContent().stream()
                 .map(bookingMapper::toCombinedBookingResponseDTOWithDetails)
                 .toList();
+        PaginatedResponse<CombinedBookingResponseDTO> response = new PaginatedResponse<>();
+        response.setContent(content);
+        response.setPageNumber(page);
+        response.setPageSize(size);
+        response.setTotalElements(bookingGroupPage.getTotalElements());
+        response.setTotalPages(bookingGroupPage.getTotalPages());
+        response.setLast(bookingGroupPage.isLast());
+        return response;
     }
 }

@@ -1,6 +1,8 @@
 package com.example.travelbookingbackend.hotelservice.controller;
 
+import com.example.travelbookingbackend.common.dto.PaginatedResponse;
 import com.example.travelbookingbackend.common.dto.PaymentConfirmationRequest;
+import com.example.travelbookingbackend.common.enums.BookingStatus;
 import com.example.travelbookingbackend.hotelservice.dto.*;
 import com.example.travelbookingbackend.hotelservice.service.PrivateRoomBookingService;
 import jakarta.validation.Valid;
@@ -42,9 +44,9 @@ public class PrivateHotelController {
     }
 
     @GetMapping("/get-bookings")
-    public ResponseEntity<List<CombinedBookingResponseDTO>> getAllBookingsOfUser() {
+    public ResponseEntity<PaginatedResponse<CombinedBookingResponseDTO>> getAllBookingsOfUser(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size, @RequestParam(required = false) BookingStatus status) {
         String uid = getTokenUid();
-        return ResponseEntity.ok().body(privateRoomBookingService.getAllBookingsOfUser(uid));
+        return ResponseEntity.ok().body(privateRoomBookingService.getAllBookingsOfUser(uid, page, size, status));
     }
 
     private String getTokenUid() {

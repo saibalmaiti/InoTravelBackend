@@ -36,6 +36,7 @@ public interface BookingMapper {
     @Mapping(source = "bookingCode", target = "roomBookingCode")
     RoomBookingResponseDTO toRoomBookingResponseDTO(RoomBookingV2 booking);
 
+    @Mapping(target = "hotelName", ignore = true)
     @Mapping(target = "roomBookingsList", ignore = true)
     @Mapping(target = "numberOfGuests", ignore = true)
     @Mapping(target = "checkOut", ignore = true)
@@ -51,6 +52,7 @@ public interface BookingMapper {
         List<RoomBookingV2> roomBookings = group.getRoomBookings();
 
         if (!roomBookings.isEmpty()) {
+            dto.setHotelName(roomBookings.get(0).getRoom().getHotel().getName());
             dto.setNumberOfGuests(roomBookings.get(0).getNumberOfGuests());
             dto.setCheckIn(roomBookings.get(0).getCheckIn());
             dto.setCheckOut(roomBookings.get(0).getCheckOut());

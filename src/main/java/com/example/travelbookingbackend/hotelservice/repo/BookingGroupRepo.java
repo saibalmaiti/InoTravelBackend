@@ -1,6 +1,9 @@
 package com.example.travelbookingbackend.hotelservice.repo;
 
+import com.example.travelbookingbackend.common.enums.BookingStatus;
 import com.example.travelbookingbackend.hotelservice.entity.BookingGroup;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,5 +22,7 @@ public interface BookingGroupRepo extends JpaRepository<BookingGroup, Long> {
 """)
     List<BookingGroup> findStalePendingBookings(@Param("cutoffTime") LocalDateTime cutoffTime);
 
-    List<BookingGroup> findByUserId(String uid);
+    Page<BookingGroup> findByUserId(String uid, Pageable pageable);
+
+    Page<BookingGroup> findByUserIdAndStatus(String uid, BookingStatus status, Pageable pageable);
 }
