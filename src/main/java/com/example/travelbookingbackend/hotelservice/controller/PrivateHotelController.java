@@ -1,5 +1,6 @@
 package com.example.travelbookingbackend.hotelservice.controller;
 
+import com.example.travelbookingbackend.common.dto.PaymentConfirmationRequest;
 import com.example.travelbookingbackend.hotelservice.dto.BookingGroupResponseDTO;
 import com.example.travelbookingbackend.hotelservice.dto.BookingResponseDTO;
 import com.example.travelbookingbackend.hotelservice.dto.CreateBookingGroupRequest;
@@ -11,6 +12,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -29,6 +32,13 @@ public class PrivateHotelController {
     public ResponseEntity<BookingGroupResponseDTO> bookRooms(@PathVariable long hotelId, @Valid @RequestBody CreateBookingGroupRequest request) {
         String uid = getTokenUid();
         return ResponseEntity.ok(privateRoomBookingService.bookRoomGroup(request, uid, hotelId));
+    }
+
+    @PostMapping("/hotel/confirm-payment")
+    public ResponseEntity<?> confirmHotelPayment(@RequestBody @Valid PaymentConfirmationRequest request) {
+        String uid = getTokenUid();
+        privateRoomBookingService.confirmHotelPayment(request, uid);
+        return ResponseEntity.ok().body(Map.of("message", "Payment confirmation successful"));
     }
 
     private String getTokenUid() {

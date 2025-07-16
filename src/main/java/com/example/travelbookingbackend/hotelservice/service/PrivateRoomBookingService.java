@@ -1,5 +1,6 @@
 package com.example.travelbookingbackend.hotelservice.service;
 
+import com.example.travelbookingbackend.common.dto.PaymentConfirmationRequest;
 import com.example.travelbookingbackend.common.enums.BookingStatus;
 import com.example.travelbookingbackend.common.enums.LedgerStatus;
 import com.example.travelbookingbackend.common.exception.*;
@@ -262,5 +263,76 @@ public class PrivateRoomBookingService {
         String date = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE); // yyyyMMdd
         String randomPart = RandomStringUtils.randomAlphanumeric(6).toUpperCase();
         return "HBG-" + date + "-" + randomPart;
+    }
+
+    @Transactional
+    public void confirmHotelPayment(PaymentConfirmationRequest request, String uid) {
+        try {
+            // 1. Find BookingGroup by razorpayOrderId
+            BookingGroup bookingGroup = bookingGroupRepo.findByRazorpayOrderId(request.getRazorpayOrderId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Booking group not found"));
+
+            // 2. Ownership check
+            if (!bookingGroup.getUserId().equals(uid)) {
+                throw new UnAuthorizedAccessException("Order does not belong to the user");
+            }
+
+            // 3. Check if already confirmed by webhook(TOBE implemented)
+            if (bookingGroup.getStatus() != BookingStatus.PENDING) {
+                log.info("Booking group already confirmed by webhook");
+                return;
+            }
+
+            //todo: confirm PaymentId using razorpaysdk
+            boolean validSignature = razorpayUtil.validatePayment(
+                    request.getRazorpayOrderId(),
+                    request.getRazorpayPaymentId(),
+                    request.getRazorpaySignature()
+            );
+            if (!validSignature) {
+                throw new InvalidRequestException("Payment signature is invalid. Possible fraud attempt.");
+            }
+
+            // 4. Update booking group and room booking status
+            bookingGroup.setStatus(BookingStatus.CONFIRMED);
+            bookingGroup.setRazorpayPaymentId(request.getRazorpayPaymentId());
+            bookingGroup.getRoomBookings().forEach(rb -> rb.setStatus(BookingStatus.CONFIRMED));
+            List<RoomBookingV2> roomBookingList = bookingGroup.getRoomBookings();
+            log.info("Confirmed booking group {} with {} room bookings", bookingGroup.getBookingGroupCode(), roomBookingList.size());
+
+            //5. Update booking ledger
+            for(RoomBookingV2 roomBooking : roomBookingList) {
+                List<LocalDate> dates = roomBooking.getCheckIn().datesUntil(roomBooking.getCheckOut()).toList();
+                for (LocalDate date : dates) {
+                    //reduce for pending status
+                    roomBookingLedgeV2rRepo.upsertLedger(
+                            roomBooking.getRoom().getId(),
+                            roomBooking.getId(),
+                            date,
+                            -roomBooking.getNumberOfRooms(),
+                            LedgerStatus.PENDING.name()
+                    );
+                    //increase for confirm status
+                    roomBookingLedgeV2rRepo.upsertLedger(
+                            roomBooking.getRoom().getId(),
+                            roomBooking.getId(),
+                            date,
+                            roomBooking.getNumberOfRooms(),
+                            LedgerStatus.CONFIRMED.name()
+                    );
+                }
+            }
+            bookingGroupRepo.save(bookingGroup);
+
+        } catch (ResourceNotFoundException | UnAuthorizedAccessException | InvalidRequestException e) {
+            log.error("Payment confirmation failed: {}", e.getMessage());
+            throw e;
+        } catch (RazorpayException e) {
+            log.error("Razorpay payment validation failed: {}", e.getMessage());
+            throw new PaymentProcessingException(e.getMessage());
+        } catch (Exception e) {
+            log.error("Unexpected error during confirming payment of id {} with issue {}",request.getRazorpayOrderId(), e.getMessage());
+            throw new BookingProcessingException("An error occurred while confirming your booking payment. Please try again.");
+        }
     }
 }
