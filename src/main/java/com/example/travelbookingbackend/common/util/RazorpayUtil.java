@@ -1,9 +1,6 @@
 package com.example.travelbookingbackend.common.util;
 
-import com.razorpay.Order;
-import com.razorpay.RazorpayClient;
-import com.razorpay.RazorpayException;
-import com.razorpay.Utils;
+import com.razorpay.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.json.JSONObject;
@@ -35,5 +32,14 @@ public class RazorpayUtil {
             json.put("razorpay_signature", razorpaySignature);
 
             return Utils.verifyPaymentSignature(json, secret);
+    }
+
+    public Refund createRefund(int amount, String receipt, String paymentId) throws RazorpayException {
+        JSONObject refundRequest = new JSONObject();
+        refundRequest.put("amount",amount);
+        refundRequest.put("speed", "normal");
+        refundRequest.put("receipt", receipt);
+
+        return razorpayClient.payments.refund(paymentId);
     }
 }

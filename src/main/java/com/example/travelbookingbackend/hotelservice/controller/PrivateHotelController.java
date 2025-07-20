@@ -13,7 +13,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -47,6 +46,19 @@ public class PrivateHotelController {
     public ResponseEntity<PaginatedResponse<CombinedBookingResponseDTO>> getAllBookingsOfUser(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size, @RequestParam(required = false) BookingStatus status) {
         String uid = getTokenUid();
         return ResponseEntity.ok().body(privateRoomBookingService.getAllBookingsOfUser(uid, page, size, status));
+    }
+
+    @PostMapping("/hotel/cancel")
+    public ResponseEntity<Map<String, String>> cancelRoomBookings(@RequestBody BookingCancelRequestDTO request) {
+        String uid = getTokenUid();
+        privateRoomBookingService.cancelBookings(request, uid);
+        return ResponseEntity.ok(Map.of("message", "Booking(s) cancelled successfully"));
+    }
+
+    @GetMapping("/hotel/{bookingCode}/refund-status")
+    public ResponseEntity<CancelStatusResponse> getRefundStatus(@PathVariable String bookingCode) {
+        String uid = getTokenUid();
+        return ResponseEntity.ok().body(privateRoomBookingService.getRefundStatus(uid,bookingCode));
     }
 
     private String getTokenUid() {
