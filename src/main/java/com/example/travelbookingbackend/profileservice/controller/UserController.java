@@ -42,7 +42,7 @@ public class UserController {
     }
 
     @PatchMapping("/updateprofile")
-    public ResponseEntity<UserDTO> updateProfile(@RequestBody UserUpdateDTO userUpdateDTO){
+    public ResponseEntity<UserDTO> updateProfile(@Valid @RequestBody UserUpdateDTO userUpdateDTO){
         SecurityContext securityContext = SecurityContextHolder.getContext();
         String tokenUid = securityContext.getAuthentication().getPrincipal().toString();
         return userService.updateUser(tokenUid, userUpdateDTO);

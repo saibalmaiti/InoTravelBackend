@@ -8,6 +8,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -23,5 +25,8 @@ public class UserDTO {
     private String phoneNumber;
     private String imageUrl;
 
+    private String address;
+
     private Role role;
+    private LocalDateTime createdAt;
 }

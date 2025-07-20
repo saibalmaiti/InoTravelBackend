@@ -1,6 +1,7 @@
 package com.example.travelbookingbackend.userquery.dto;
 
 import com.example.travelbookingbackend.common.enums.QueryStatus;
+import com.example.travelbookingbackend.common.enums.QueryType;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -11,6 +12,7 @@ public class ResponseUserQueryDTO {
     private String subject;
     private String message;
     private QueryStatus status;
+    private QueryType queryType;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

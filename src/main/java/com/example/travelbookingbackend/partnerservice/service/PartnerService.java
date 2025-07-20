@@ -1,7 +1,6 @@
 package com.example.travelbookingbackend.partnerservice.service;
 
 import com.example.travelbookingbackend.common.enums.PartnerStatus;
-import com.example.travelbookingbackend.common.enums.Role;
 import com.example.travelbookingbackend.common.exception.PartnerDoesNotExsistException;
 import com.example.travelbookingbackend.common.exception.UserDoesnotExistsException;
 import com.example.travelbookingbackend.partnerservice.dto.PartnerRegistrationRequest;
@@ -13,13 +12,10 @@ import com.example.travelbookingbackend.partnerservice.mapper.PublicPartnerRespo
 import com.example.travelbookingbackend.partnerservice.repository.PartnerRepository;
 import com.example.travelbookingbackend.profileservice.entity.User;
 import com.example.travelbookingbackend.profileservice.repository.UserRepo;
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseAuthException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -36,7 +32,7 @@ public class PartnerService {
 
         if (user.getPartner() != null) {
             //todo:better exception handling
-            throw new IllegalStateException("Partner profile already exists");
+            throw new IllegalArgumentException("Partner profile already exists");
         }
         //create user with partner
         Partner partner = partnerRegistrationRequestMapper.toEntity(request);

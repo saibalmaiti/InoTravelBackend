@@ -15,5 +15,6 @@ public interface UserQueryRepo extends JpaRepository<UserQuery, Long> {
     Optional<UserQuery> findByEmailAndStatus(String email, QueryStatus status);
     Optional<UserQuery> findByPhoneAndStatus(String phone, QueryStatus status);
     Page<UserQuery> findByUser_Uid(String uid, Pageable pageable);
+    Page<UserQuery> findByUser_UidAndStatus(String uid, QueryStatus status, Pageable pageable);
 
 }

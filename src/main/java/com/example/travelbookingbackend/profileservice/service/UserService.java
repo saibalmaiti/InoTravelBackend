@@ -39,7 +39,7 @@ public class UserService {
 
     private final UserRepo userRepo;
     private final UserMapper userMapper;
-
+    @Transactional
     public ResponseEntity<UserDTO> createUser(UserDTO userDTO) {
         User user = userMapper.toEntity(userDTO);
         boolean isExisting = userRepo.findById(user.getUid()).isPresent();
@@ -77,7 +77,7 @@ public class UserService {
             throw new IllegalArgumentException("User ID cannot be null or empty");
         User user = userRepo.findById(uid)
                 .orElseThrow(() -> new UserDoesnotExistsException("User doesn't exists"));
-        if(!user.getImageUrl().matches("^(https?|ftp)://[^\\s/$.?#].[^\\s]*$"))
+        if(user.getImageUrl() != null && !user.getImageUrl().matches("^(https?|ftp)://[^\\s/$.?#].[^\\s]*$"))
             user.setImageUrl(generateSignedUrl(user.getImageUrl()));
         return ResponseEntity.ok(userMapper.toDto(user));
     }
@@ -139,7 +139,7 @@ public class UserService {
     private String generateSignedUrl(String filePath) {
         BlobInfo blobInfo = BlobInfo.newBuilder(BUCKET_NAME, filePath).build();
         URL signedUrl = StorageOptions.getDefaultInstance().getService()
-                .signUrl(blobInfo, 1, TimeUnit.HOURS, Storage.SignUrlOption.withV4Signature());
+                .signUrl(blobInfo, 168, TimeUnit.HOURS, Storage.SignUrlOption.withV4Signature());
         return signedUrl.toString();
     }
 

@@ -42,7 +42,7 @@ public class UserQueryService {
     private final ResponseUserQueryMapper responseUserQueryMapper;
 
 
-    public ResponseEntity<String> createQuery(CreateUserQueryDTO createUserQueryDTO, String requestUid, QueryType queryType) {
+    public ResponseUserQueryDTO createQuery(CreateUserQueryDTO createUserQueryDTO, String requestUid, QueryType queryType) {
         UserQuery userQuery = userQueryMapper.toEntity(createUserQueryDTO);
         //auth user query
         if(requestUid != null) {
@@ -63,25 +63,29 @@ public class UserQueryService {
             else
                 existingQuery = userQueryRepo.findByEmailAndStatus(userQuery.getEmail(), QueryStatus.OPEN);
             if(existingQuery.isPresent())
-                throw new DuplicateOpenQueryException("An open query already exists for this phone/email with query id " + existingQuery.get().getId().toString());
+                throw new DuplicateOpenQueryException("An open query already exists for this phone/email with query id " + existingQuery.get().getTicketId());
         }
 
         //set query type
         userQuery.setStatus(QueryStatus.OPEN);
         userQuery.setQueryType(queryType);
         userQuery.setTicketId(generateTicketId());
-        UserQuery savedUserQuery = userQueryRepo.save(userQuery);
         try {
-            return ResponseEntity.status(HttpStatus.CREATED).body(savedUserQuery.getTicketId());
+            UserQuery savedUserQuery = userQueryRepo.save(userQuery);
+            return responseUserQueryMapper.toResponseUserQueryDTO(savedUserQuery);
         } catch (Exception e) {
             log.error("Error creating user query {}", e.getMessage());
             throw new RuntimeException("Error creating user query " + e.getMessage());
         }
     }
 
-    public PaginatedResponse<ResponseUserQueryDTO> getUserQueries(String uid, int page, int size) {
+    public PaginatedResponse<ResponseUserQueryDTO> getUserQueries(String uid, int page, int size, QueryStatus queryStatus) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Page<UserQuery> queryPage = userQueryRepo.findByUser_Uid(uid, pageable);
+        Page<UserQuery> queryPage;
+        if(queryStatus == null)
+            queryPage = userQueryRepo.findByUser_Uid(uid, pageable);
+        else
+            queryPage = userQueryRepo.findByUser_UidAndStatus(uid, queryStatus, pageable);
         return responseUserQueryMapper.toPaginatedResponse(queryPage);
     }
 
