@@ -5,7 +5,6 @@ import com.example.travelbookingbackend.common.entity.Location;
 import com.example.travelbookingbackend.common.enums.LedgerStatus;
 import com.example.travelbookingbackend.common.exception.InvalidRequestException;
 import com.example.travelbookingbackend.common.repo.LocationRepo;
-import com.example.travelbookingbackend.hotelservice.dto.HotelResponseDTO;
 import com.example.travelbookingbackend.hotelservice.dto.HotelSearchResultDTO;
 import com.example.travelbookingbackend.hotelservice.dto.PublicHotelResponseDTO;
 import com.example.travelbookingbackend.hotelservice.dto.RoomResponseDTO;
@@ -39,7 +38,7 @@ public class PublicHotelService {
     private final RoomMapper roomMapper;
 
     public PaginatedResponse<HotelSearchResultDTO> searchHotels(String locationKeyword, LocalDate checkIn, LocalDate checkOut,
-                                                                int requiredRooms, Pageable pageable) {
+                                                                int requiredRooms, Double minPrice, Double maxPrice, List<String> tags, List<String> amenities, Pageable pageable) {
         //validate dates
         if (checkIn == null || checkOut == null || checkIn.isAfter(checkOut) || checkIn.isBefore(LocalDate.now()) || checkIn.isEqual(checkOut)) {
             throw new InvalidRequestException("Invalid check-in or check-out dates");
@@ -57,10 +56,11 @@ public class PublicHotelService {
                     0, 0, true
             );
         }
-        Page<Hotel> hotelSearchResult = hotelRepo.findHotelsWithAvailability(matchedLocations, checkIn, checkOut, requiredRooms, pageable);
+        Page<Hotel> hotelSearchResult = hotelRepo.findHotelsWithAvailability(matchedLocations, checkIn, checkOut, requiredRooms, minPrice, maxPrice, tags, amenities, pageable);
         List<HotelSearchResultDTO> hotelDTOs = hotelSearchResult.getContent().stream()
                 .map(hotel -> {
                     HotelSearchResultDTO dto = hotelMapper.toHotelSearchResultDTO(hotel);
+                    dto.setStartingPrice(getStartingRoomPrice(hotel, minPrice, maxPrice));
                     dto.setAvailable(true);
                     dto.setTags(hotel.getTags().stream().map(HotelTag::getName).toList());
                     return dto;
@@ -74,6 +74,16 @@ public class PublicHotelService {
                 hotelSearchResult.getTotalPages(),
                 hotelSearchResult.isLast()
         );
+    }
+    private double getStartingRoomPrice(Hotel hotel, Double minPrice, Double maxPrice) {
+        return hotel.getRooms().stream()
+                .map(room -> room.getPricePerNight().doubleValue())
+                .filter(price ->
+                        (minPrice == null || price >= minPrice) &&
+                                (maxPrice == null || price <= maxPrice)
+                )
+                .min(Double::compareTo)
+                .orElse(0.0);
     }
 
     public PublicHotelResponseDTO getHotelById(Long id, LocalDate checkIn, LocalDate checkOut) {
@@ -128,7 +138,7 @@ public class PublicHotelService {
 
             for (LocalDate date : checkIn.datesUntil(checkOut).toList()) {
                 int booked = dateToBooked.getOrDefault(date, 0);
-                log.info("room id {} Booked {} on {}",roomId, booked, date);
+                //log.info("room id {} Booked {} on {}",roomId, booked, date);
                 int available = total - booked;
                 minAvailable = Math.min(minAvailable, available);
 

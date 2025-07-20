@@ -11,13 +11,19 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.List;
 
-public interface HotelRepo extends JpaRepository<Hotel, Long> {
+public interface HotelRepo extends JpaRepository<Hotel, Long>{
     List<Hotel> findByPartnerId(String partnerId);
 
     @Query("""
             SELECT DISTINCT h FROM Hotel h
             JOIN h.rooms r
+            JOIN h.tags t
+            JOIN h.amenities am
             WHERE h.location IN :locations
+              AND (:minPrice IS NULL OR r.pricePerNight >= :minPrice)
+              AND (:maxPrice IS NULL OR r.pricePerNight <= :maxPrice)
+              AND (:tags IS NULL OR t.name IN :tags)
+              AND (:amenities IS NULL OR am.name IN :amenities)
               AND (:reqRoomCount <= (
                     r.totalRooms - COALESCE((
                         SELECT SUM(rl.bookedCount)
@@ -33,6 +39,10 @@ public interface HotelRepo extends JpaRepository<Hotel, Long> {
             @Param("checkIn") LocalDate checkIn,
             @Param("checkOut") LocalDate checkOut,
             @Param("reqRoomCount") int reqRoomCount,
+            @Param("minPrice") Double minPrice,
+            @Param("maxPrice") Double maxPrice,
+            @Param("tags") List<String> tags,
+            @Param("amenities") List<String> amenities,
             Pageable pageable
     );
 
