@@ -4,17 +4,14 @@ import com.example.travelbookingbackend.common.entity.Location;
 import com.example.travelbookingbackend.hotelservice.entity.Hotel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.security.core.parameters.P;
 
 import java.time.LocalDate;
 import java.util.List;
 
-public interface HotelRepo extends JpaRepository<Hotel, Long>, JpaSpecificationExecutor<Hotel> {
+public interface HotelRepo extends JpaRepository<Hotel, Long>{
     List<Hotel> findByPartnerId(String partnerId);
 
     @Query("""

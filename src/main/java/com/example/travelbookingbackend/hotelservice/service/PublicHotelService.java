@@ -5,7 +5,6 @@ import com.example.travelbookingbackend.common.entity.Location;
 import com.example.travelbookingbackend.common.enums.LedgerStatus;
 import com.example.travelbookingbackend.common.exception.InvalidRequestException;
 import com.example.travelbookingbackend.common.repo.LocationRepo;
-import com.example.travelbookingbackend.hotelservice.dto.HotelResponseDTO;
 import com.example.travelbookingbackend.hotelservice.dto.HotelSearchResultDTO;
 import com.example.travelbookingbackend.hotelservice.dto.PublicHotelResponseDTO;
 import com.example.travelbookingbackend.hotelservice.dto.RoomResponseDTO;
@@ -19,7 +18,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;

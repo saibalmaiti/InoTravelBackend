@@ -1,21 +1,15 @@
 package com.example.travelbookingbackend.hotelservice.mapper;
 
-import com.example.travelbookingbackend.common.dto.PaginatedResponse;
 import com.example.travelbookingbackend.common.entity.Location;
 import com.example.travelbookingbackend.common.enums.MediaType;
 import com.example.travelbookingbackend.hotelservice.dto.*;
-
 import com.example.travelbookingbackend.hotelservice.entity.Hotel;
-
 import com.example.travelbookingbackend.hotelservice.entity.HotelMedia;
 import com.example.travelbookingbackend.hotelservice.entity.HotelTag;
 import com.example.travelbookingbackend.hotelservice.entity.NearbyAttraction;
-import com.example.travelbookingbackend.userquery.dto.ResponseUserQueryDTO;
-import com.example.travelbookingbackend.userquery.entity.UserQuery;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
-import org.springframework.data.domain.Page;
 
 import java.util.ArrayList;
 import java.util.List;
