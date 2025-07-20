@@ -109,7 +109,7 @@ public interface HotelMapper {
     @Mapping(source = "location.area", target = "area")
     @Mapping(source = "location.pincode", target = "pincode")
     @Mapping(target = "photoUrls", expression = "java(getFirstFiveImageUrls(hotel))")
-    @Mapping(target = "startingPrice", expression = "java(getStartingRoomPrice(hotel))")
+    @Mapping(target = "startingPrice", ignore = true) //will be set in service based on the min max price filter
     @Mapping(target = "available", ignore = true)// Will be set in service
     @Mapping(target = "tags", ignore = true)
     HotelSearchResultDTO toHotelSearchResultDTO(Hotel hotel);
@@ -121,13 +121,5 @@ public interface HotelMapper {
                 .map(HotelMedia::getMediaUrl)
                 .toList();
     }
-
-    default double getStartingRoomPrice(Hotel hotel) {
-        return hotel.getRooms().stream()
-                .map(room -> room.getPricePerNight().doubleValue())
-                .min(Double::compareTo)
-                .orElse(0.0);
-    }
-
 
 }
