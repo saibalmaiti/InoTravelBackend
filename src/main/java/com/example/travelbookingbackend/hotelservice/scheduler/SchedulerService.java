@@ -28,10 +28,10 @@ public class SchedulerService {
         log.info("Cleaning up {} stale booking groups", staleGroups.size());
         for (BookingGroup group : staleGroups) {
             try {
-                group.setStatus(BookingStatus.CANCELLED);
-                //todo: add cancel reason and add that
+                group.setStatus(BookingStatus.EXPIRED);
+
                 for (RoomBookingV2 booking : group.getRoomBookings()) {
-                    booking.setStatus(BookingStatus.CANCELLED);
+                    booking.setStatus(BookingStatus.EXPIRED);
                     //no need to update cancel count for scheduled cancel
 
                     //update the ledger entries
