@@ -30,7 +30,7 @@ public class FirebaseTokenFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
 
         // Skip filtering for public endpoints
-        if (pathMatcher.match("/v1/public/**", path)) {
+        if (pathMatcher.match("/v1/public/**", path) || pathMatcher.match("/v1/webhooks/razorpay/**", path)) {
             filterChain.doFilter(request, response);
             return;
         }

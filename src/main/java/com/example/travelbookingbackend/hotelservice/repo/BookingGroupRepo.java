@@ -25,4 +25,6 @@ public interface BookingGroupRepo extends JpaRepository<BookingGroup, Long> {
     Page<BookingGroup> findByUserId(String uid, Pageable pageable);
 
     Page<BookingGroup> findByUserIdAndStatus(String uid, BookingStatus status, Pageable pageable);
+
+    Optional<BookingGroup> findByBookingGroupCode(String bookingGroupCode);
 }

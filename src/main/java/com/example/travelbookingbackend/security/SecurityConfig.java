@@ -21,6 +21,7 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(configurationSource))
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/v1/webhooks/razorpay/**").permitAll()
                         .requestMatchers("/v1/public/**").permitAll()
                         .requestMatchers("/v1/private/**").hasAnyRole("USER","PARTNER","ADMIN")
                         .requestMatchers("/v1/partner/**").hasAnyRole("PARTNER", "ADMIN")
