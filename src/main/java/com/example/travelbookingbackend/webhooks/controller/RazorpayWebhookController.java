@@ -18,11 +18,22 @@ public class RazorpayWebhookController {
             @RequestBody String payload,
             @RequestHeader("X-Razorpay-Signature") String signature) {
 
-        if (!razorpayService.verifySignature(payload, signature)) {
+        if (razorpayService.verifySignature(payload, signature)) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Invalid signature");
         }
 
         razorpayService.processRefundEvent(payload);
         return ResponseEntity.ok("Refund webhook received");
+    }
+
+    @PostMapping("/payments-update")
+    public ResponseEntity<String> handlePaymentsUpdateWebhook(
+            @RequestBody String payload,
+            @RequestHeader("X-Razorpay-Signature") String signature) {
+        if (razorpayService.verifySignature(payload, signature)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Invalid signature");
+        }
+        razorpayService.processPaymentEvent(payload);
+        return ResponseEntity.ok("Payment update webhook received");
     }
 }

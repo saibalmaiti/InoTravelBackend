@@ -291,6 +291,25 @@ public class PrivateRoomBookingService {
         }
     }
 
+    @Transactional
+    public void confirmHotelPaymentFromWebhook(String razorpayOrderId, String razorpayPaymentId) {
+        try {
+            BookingGroup bookingGroup = bookingGroupRepo
+                    .findByRazorpayOrderId(razorpayOrderId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Booking group not found"));
+
+            if (bookingGroup.getStatus() == BookingStatus.CONFIRMED) {
+                log.info("Booking group already confirmed, skipping webhook.");
+                return;
+            }
+
+            confirmBookingGroupPayment(bookingGroup, razorpayPaymentId, "WEBHOOK");
+        } catch (Exception e) {
+            log.error("Error during webhook payment confirmation for order {}: {}", razorpayOrderId, e.getMessage());
+            throw new BookingProcessingException("Webhook processing failed. Manual reconciliation may be needed.");
+        }
+    }
+
     private LocalDateTime confirmBookingGroupPayment(BookingGroup bookingGroup, String razorpayPaymentId, String source) {
         // 4. Update booking group and room booking status
         LocalDateTime paidAt = LocalDateTime.now();
