@@ -31,6 +31,8 @@ public class HotelRefund {
     @Enumerated(EnumType.STRING)
     private RefundStatus status; // INITIATED, FAILED, COMPLETED
 
+    private String failureReason;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 

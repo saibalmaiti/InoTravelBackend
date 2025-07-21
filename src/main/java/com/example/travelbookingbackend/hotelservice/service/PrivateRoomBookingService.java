@@ -84,7 +84,7 @@ public class PrivateRoomBookingService {
             String bookingCode = generateBookingId();
 
             //Razorpay order creation
-            Order razorpayOrder = razorpayUtil.createOrder((int) (totalAmount * 100), "INR", bookingCode);
+            Order razorpayOrder = razorpayUtil.createOrder((int) (totalAmount * 100), "INR", bookingCode, "HOTEL");
 
             //create a room booking
             RoomBooking roomBooking = bookingMapper.toEntity(request);
@@ -180,7 +180,7 @@ public class PrivateRoomBookingService {
 
             //6. Razorpay order creation
             String bookingGroupCode = generateBookingGroupCode();
-            Order razorpayOrder = razorpayUtil.createOrder((int) (totalPrice * 100), "INR", bookingGroupCode);
+            Order razorpayOrder = razorpayUtil.createOrder((int) (totalPrice * 100), "INR", bookingGroupCode, "HOTEL");
 
             // 7. Create BookingGroup
             BookingGroup group = new BookingGroup();
@@ -254,7 +254,7 @@ public class PrivateRoomBookingService {
     }
 
     @Transactional
-    public LocalDateTime confirmHotelPayment(PaymentConfirmationRequest request, String uid) {
+    public LocalDateTime confirmHotelPaymentFromClient(PaymentConfirmationRequest request, String uid) {
         try {
             // 1. Find BookingGroup by razorpayOrderId
             BookingGroup bookingGroup = bookingGroupRepo.findByRazorpayOrderId(request.getRazorpayOrderId()).orElseThrow(() -> new ResourceNotFoundException("Booking group not found"));
@@ -275,27 +275,8 @@ public class PrivateRoomBookingService {
                 throw new InvalidRequestException("Payment signature is invalid. Possible fraud attempt.");
             }
 
-            // 4. Update booking group and room booking status
-            LocalDateTime paidAt = LocalDateTime.now();
-            bookingGroup.setStatus(BookingStatus.CONFIRMED);
-            bookingGroup.setPaidAt(paidAt);
-            bookingGroup.setRazorpayPaymentId(request.getRazorpayPaymentId());
-            bookingGroup.getRoomBookings().forEach(rb -> rb.setStatus(BookingStatus.CONFIRMED));
-            List<RoomBookingV2> roomBookingList = bookingGroup.getRoomBookings();
-            log.info("Confirmed booking group {} with {} room bookings", bookingGroup.getBookingGroupCode(), roomBookingList.size());
+            return confirmBookingGroupPayment(bookingGroup, request.getRazorpayPaymentId(), "CLIENT");
 
-            //5. Update booking ledger
-            for (RoomBookingV2 roomBooking : roomBookingList) {
-                List<LocalDate> dates = roomBooking.getCheckIn().datesUntil(roomBooking.getCheckOut()).toList();
-                for (LocalDate date : dates) {
-                    //reduce for pending status
-                    roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, -roomBooking.getNumberOfRooms(), LedgerStatus.PENDING.name());
-                    //increase for confirm status
-                    roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, roomBooking.getNumberOfRooms(), LedgerStatus.CONFIRMED.name());
-                }
-            }
-            bookingGroupRepo.save(bookingGroup);
-            return paidAt;
         } catch (ResourceNotFoundException | UnAuthorizedAccessException | InvalidRequestException e) {
             log.error("Payment confirmation failed: {}", e.getMessage());
             throw e;
@@ -308,6 +289,31 @@ public class PrivateRoomBookingService {
             log.error("Unexpected error during confirming payment of id {} with issue {}", request.getRazorpayOrderId(), e.getMessage());
             throw new BookingProcessingException("An error occurred while confirming your booking payment. Please try again.");
         }
+    }
+
+    private LocalDateTime confirmBookingGroupPayment(BookingGroup bookingGroup, String razorpayPaymentId, String source) {
+        // 4. Update booking group and room booking status
+        LocalDateTime paidAt = LocalDateTime.now();
+        bookingGroup.setStatus(BookingStatus.CONFIRMED);
+        bookingGroup.setPaidAt(paidAt);
+        bookingGroup.setRazorpayPaymentId(razorpayPaymentId);
+        bookingGroup.getRoomBookings().forEach(rb -> rb.setStatus(BookingStatus.CONFIRMED));
+        List<RoomBookingV2> roomBookingList = bookingGroup.getRoomBookings();
+        log.info("Confirmed booking group {} with {} room bookings", bookingGroup.getBookingGroupCode(), roomBookingList.size());
+
+        //5. Update booking ledger
+        for (RoomBookingV2 roomBooking : roomBookingList) {
+            List<LocalDate> dates = roomBooking.getCheckIn().datesUntil(roomBooking.getCheckOut()).toList();
+            for (LocalDate date : dates) {
+                //reduce for pending status
+                roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, -roomBooking.getNumberOfRooms(), LedgerStatus.PENDING.name());
+                //increase for confirm status
+                roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, roomBooking.getNumberOfRooms(), LedgerStatus.CONFIRMED.name());
+            }
+        }
+        bookingGroupRepo.save(bookingGroup);
+        log.info("Confirmed booking from {} for group {} with {} rooms", source, bookingGroup.getBookingGroupCode(), bookingGroup.getRoomBookings().size());
+        return paidAt;
     }
 
     public PaginatedResponse<CombinedBookingResponseDTO> getAllBookingsOfUser(String uid, int page, int size, BookingStatus status) {
@@ -378,7 +384,7 @@ public class PrivateRoomBookingService {
                     .build();
             bookingCancellationLogRepo.save(logEntry);
             if (eligibleForRefund) {
-                Refund refund = razorpayUtil.createRefund((int) refundAmount * 100, bookingGroup.getBookingGroupCode(), bookingGroup.getRazorpayPaymentId());
+                Refund refund = razorpayUtil.createRefund((int) refundAmount * 100, bookingGroup.getBookingGroupCode(), bookingGroup.getRazorpayPaymentId(), "HOTEL");
                 HotelRefund hotelRefund = new HotelRefund();
                 hotelRefund.setBookingGroupCode(bookingGroup.getBookingGroupCode());
                 hotelRefund.setRazorpayPaymentId(bookingGroup.getRazorpayPaymentId());
@@ -401,6 +407,16 @@ public class PrivateRoomBookingService {
 
     }
 
+    public void updateRefundStatus(String refundId, String paymentId,RefundStatus refundStatus, String reason) {
+        HotelRefund hotelRefund = hotelRefundRepo.findByRazorpayRefundId(refundId).orElseThrow(() -> new ResourceNotFoundException("Refund record not found"));
+        if(!hotelRefund.getRazorpayPaymentId().equals(paymentId))
+            throw new InvalidRequestException("Payment id mismatch");
+        hotelRefund.setStatus(refundStatus);
+        if (reason != null)
+            hotelRefund.setFailureReason(reason);
+        hotelRefundRepo.save(hotelRefund);
+    }
+
     public CancelStatusResponse getRefundStatus(String uid, String bookingGroupCode) {
         BookingGroup bookingGroup = bookingGroupRepo.findByBookingGroupCode(bookingGroupCode).orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
         if (!bookingGroup.getUserId().equals(uid))
@@ -408,7 +424,7 @@ public class PrivateRoomBookingService {
         if (!bookingGroup.getStatus().equals(BookingStatus.CANCELLED))
             throw new InvalidRequestException("This booking is not cancelled");
         BookingCancellationLog bookingCancellationLog = bookingCancellationLogRepo.findByBookingGroup(bookingGroup).orElseThrow(() -> new ResourceNotFoundException("Booking cancellation log not found"));
-        HotelRefund hotelRefund = hotelRefundRepo.findByBookingGroupCode(bookingGroupCode);
+        HotelRefund hotelRefund = hotelRefundRepo.findByBookingGroupCode(bookingGroupCode).orElseThrow(() -> new ResourceNotFoundException("Hotel refund record not found"));
 
         CancelStatusResponse cancelStatusResponse = new CancelStatusResponse();
         cancelStatusResponse.setRefundStatus(hotelRefund.getStatus());

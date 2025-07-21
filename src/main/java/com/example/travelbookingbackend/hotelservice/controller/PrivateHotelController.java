@@ -37,7 +37,7 @@ public class PrivateHotelController {
     @PostMapping("/hotel/confirm-payment")
     public ResponseEntity<?> confirmHotelPayment(@RequestBody @Valid PaymentConfirmationRequest request) {
         String uid = getTokenUid();
-        LocalDateTime paidAt = privateRoomBookingService.confirmHotelPayment(request, uid);
+        LocalDateTime paidAt = privateRoomBookingService.confirmHotelPaymentFromClient(request, uid);
         return ResponseEntity.ok().body(Map.of("message", "Payment confirmation successful",
                 "paidAt", paidAt));
     }
