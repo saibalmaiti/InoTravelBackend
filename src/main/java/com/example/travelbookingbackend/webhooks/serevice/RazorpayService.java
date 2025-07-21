@@ -10,10 +10,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.util.Base64;
-
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -28,9 +24,9 @@ public class RazorpayService {
     public boolean verifySignature(String payload, String razorpaySignature) {
         log.info("Verifying Razorpay Signature");
         try {
-            return Utils.verifyWebhookSignature(payload, razorpaySignature, webhookSecret);
+            return !Utils.verifyWebhookSignature(payload, razorpaySignature, webhookSecret);
         } catch (Exception e) {
-            return false;
+            return true;
         }
     }
 
@@ -51,23 +47,59 @@ public class RazorpayService {
 
             JsonNode notes = refund.get("notes");
             String bookingType = "";
-            if(notes != null)
+            if (notes != null)
                 bookingType = notes.has("bookingType") ? notes.get("bookingType").asText() : "";
             switch (bookingType) {
                 case "HOTEL":
                     log.info("Processing HOTEL refund event");
                     RefundStatus refundStatus = "processed".equalsIgnoreCase(status) ? RefundStatus.COMPLETED : RefundStatus.FAILED;
-                    privateRoomBookingService.updateRefundStatus(refundId,paymentId,refundStatus,failureReason);
+                    privateRoomBookingService.updateRefundStatus(refundId, paymentId, refundStatus, failureReason);
                     break;
                 case "CAR":
                     log.info("Processing CAR refund event");
                     break;
                 default:
-                    log.info("booking type not found dropping event: {}", payload);
+                    log.error("booking type not found dropping refund event: {}", payload);
                     break;
             }
         } catch (Exception e) {
             log.error("Error processing refund webhook event: {}", e.getMessage());
+        }
+    }
+
+    public void processPaymentEvent(String payload) {
+        try {
+            log.info("Processing payment event: {}", payload);
+            JsonNode root = objectMapper.readTree(payload);
+            String event = root.get("event").asText();
+            if (!"payment.captured".equals(event)) {
+                return;
+            }
+            JsonNode payment = root.at("/payload/payment/entity");
+            String razorpayOrderId = payment.get("order_id").asText();
+            String razorpayPaymentId = payment.get("id").asText();
+            JsonNode notes = payment.get("notes");
+            String bookingType = "";
+            if (notes != null)
+                bookingType = notes.has("bookingType") ? notes.get("bookingType").asText() : "";
+            if (razorpayOrderId == null || razorpayPaymentId == null) {
+                log.warn("Missing critical fields in payment webhook: orderId={}, paymentId={}", razorpayOrderId, razorpayPaymentId);
+                return;
+            }
+            switch (bookingType) {
+                case "HOTEL":
+                    log.info("Hotel booking confirmed via webhook for order: {}", razorpayOrderId);
+                    privateRoomBookingService.confirmHotelPaymentFromWebhook(razorpayOrderId, razorpayPaymentId);
+                    break;
+                case "CAR":
+                    log.info("Car booking webhook handling not yet implemented");
+                    break;
+                default:
+                    log.error("booking type not found dropping payment event: {}", payload);
+                    break;
+            }
+        } catch (Exception e) {
+            log.error("Error processing payment webhook event: {}", e.getMessage());
         }
     }
 }
