@@ -4,6 +4,6 @@ public enum BookingStatus {
     PENDING,
     CONFIRMED,
     CANCELLED,
-    PARTIALLY_CANCELLED,
+    EXPIRED, //for bookings timeout by scheduler
     COMPLETED
 }
