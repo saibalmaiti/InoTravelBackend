@@ -59,8 +59,8 @@ public class SchedulerService {
             } catch (Exception e) {
                 log.error("Failed to clean bookingGroup {}", group.getId(), e);
             }
-            //delete all zero count entries
-            roomBookingLedgeV2rRepo.deleteAllZeroBookedCountEntries();
         }
+        //delete all zero count entries
+        roomBookingLedgeV2rRepo.deleteAllZeroBookedCountEntries();
     }
 }

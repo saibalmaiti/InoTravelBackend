@@ -269,7 +269,7 @@ public class PrivateRoomBookingService {
             // 3. Check if already confirmed by webhook(TOBE implemented)
             if (bookingGroup.getStatus() != BookingStatus.PENDING) {
                 log.info("Booking group already confirmed by webhook");
-                throw new PaymentAlreadyProcessedException("Booking group already confirmed by webhook");
+                return bookingGroup.getPaidAt();
             }
 
             boolean validSignature = razorpayUtil.validatePayment(request.getRazorpayOrderId(), request.getRazorpayPaymentId(), request.getRazorpaySignature());
