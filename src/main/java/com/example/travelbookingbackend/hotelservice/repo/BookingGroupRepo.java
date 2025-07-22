@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -16,10 +17,10 @@ public interface BookingGroupRepo extends JpaRepository<BookingGroup, Long> {
     Optional<BookingGroup> findByRazorpayOrderId(String razorpayOrderId);
 
     @Query("""
-    SELECT bg FROM BookingGroup bg
-    WHERE bg.status = 'PENDING'
-    AND bg.createdAt < :cutoffTime
-""")
+                SELECT bg FROM BookingGroup bg
+                WHERE bg.status = 'PENDING'
+                AND bg.createdAt < :cutoffTime
+            """)
     List<BookingGroup> findStalePendingBookings(@Param("cutoffTime") LocalDateTime cutoffTime);
 
     Page<BookingGroup> findByUserId(String uid, Pageable pageable);
@@ -27,4 +28,67 @@ public interface BookingGroupRepo extends JpaRepository<BookingGroup, Long> {
     Page<BookingGroup> findByUserIdAndStatus(String uid, BookingStatus status, Pageable pageable);
 
     Optional<BookingGroup> findByBookingGroupCode(String bookingGroupCode);
+
+    //Analytics queries
+    @Query("""
+                SELECT bg.status, COUNT(bg)
+                FROM BookingGroup bg
+                JOIN RoomBookingV2 rb ON rb.bookingGroup = bg
+                WHERE bg.hotel.id = :hotelId
+                  AND bg.status IN :statuses
+                  AND rb.checkOut > :from
+                  AND rb.checkIn <= :to
+                GROUP BY bg.status
+            """)
+    List<Object[]> countBookingsGroupedByStatus(
+            @Param("hotelId") Long hotelId,
+            @Param("statuses") List<BookingStatus> statuses,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to
+    );
+
+    @Query("""
+                    SELECT bg.status, SUM(bg.totalPrice)
+                    FROM BookingGroup bg
+                    JOIN RoomBookingV2 rb ON rb.bookingGroup = bg
+                    WHERE bg.hotel.id = :hotelId
+                     AND bg.status IN :statuses
+                     AND rb.checkOut > :from
+                     AND rb.checkIn <= :to
+                    GROUP BY bg.status
+            """)
+    List<Object[]> getEarningGroupByStatus(
+            @Param("hotelId") Long hotelId,
+            @Param("statuses") List<BookingStatus> status,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to
+    );
+
+    @Query(value = """
+                SELECT
+                    EXTRACT(MONTH FROM bg.created_at) AS month,
+                    COALESCE(SUM(bg.total_price), 0) AS total_income
+                FROM booking_group bg
+                WHERE bg.hotel_id = :hotelId
+                  AND bg.status IN ('CONFIRMED', 'COMPLETED', 'CANCELLED')
+                  AND bg.razorpay_payment_id IS NOT NULL
+                  AND EXTRACT(YEAR FROM bg.created_at) = :year
+                GROUP BY month
+                ORDER BY month
+            """, nativeQuery = true)
+    List<Object[]> getMonthlyBookingIncome(@Param("hotelId") Long hotelId, @Param("year") int year);
+
+    @Query("""
+                SELECT bg
+                FROM BookingGroup bg
+                LEFT JOIN FETCH bg.roomBookings rb
+                WHERE bg.hotel.id = :hotelId
+                  AND bg.createdAt >= :from
+                ORDER BY bg.createdAt DESC
+            """)
+    List<BookingGroup> findRecentBookingsByHotelSince(
+            @Param("hotelId") Long hotelId,
+            @Param("from") LocalDateTime from
+    );
+
 }
