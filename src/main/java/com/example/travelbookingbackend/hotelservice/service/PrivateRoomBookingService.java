@@ -124,6 +124,7 @@ public class PrivateRoomBookingService {
     @Transactional
     public BookingGroupResponseDTO bookRoomGroup(CreateBookingGroupRequest request, String uid, Long hotelId) {
         try {
+            Hotel hotel = hotelRepo.findById(hotelId).orElseThrow(()-> new ResourceNotFoundException("Hotel not found"));
             List<CreateBookingRequest> roomRequests = request.getRoomBookings();
             // STEP 1: Extract common check-in and check-out dates
             LocalDate checkIn = roomRequests.get(0).getCheckInDate();
@@ -189,6 +190,7 @@ public class PrivateRoomBookingService {
             group.setTotalPrice(totalPrice);
             group.setStatus(BookingStatus.PENDING);
             group.setRazorpayOrderId(razorpayOrder.get("id"));
+            group.setHotel(hotel);
             BookingGroup savedGroup = bookingGroupRepo.save(group);
 
             // 8.Create RoomBookings
@@ -267,7 +269,7 @@ public class PrivateRoomBookingService {
             // 3. Check if already confirmed by webhook(TOBE implemented)
             if (bookingGroup.getStatus() != BookingStatus.PENDING) {
                 log.info("Booking group already confirmed by webhook");
-                throw new PaymentAlreadyProcessedException("Booking group already confirmed by webhook");
+                return bookingGroup.getPaidAt();
             }
 
             boolean validSignature = razorpayUtil.validatePayment(request.getRazorpayOrderId(), request.getRazorpayPaymentId(), request.getRazorpaySignature());
@@ -381,6 +383,7 @@ public class PrivateRoomBookingService {
             for (RoomBookingV2 booking : bookings) {
                 totalBookedRooms += booking.getNumberOfRooms();
                 booking.setStatus(BookingStatus.CANCELLED);
+                booking.setCancelledRooms(booking.getNumberOfRooms());
                 List<LocalDate> dates = booking.getCheckIn().datesUntil(booking.getCheckOut()).toList();
                 for (LocalDate date : dates) {
                     // Remove from CONFIRMED

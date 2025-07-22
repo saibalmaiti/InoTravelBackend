@@ -50,9 +50,8 @@ public interface BookingMapper {
     default CombinedBookingResponseDTO toCombinedBookingResponseDTOWithDetails(BookingGroup group) {
         CombinedBookingResponseDTO dto = toCombinedBookingResponseDTO(group);
         List<RoomBookingV2> roomBookings = group.getRoomBookings();
-
+        dto.setHotelName(group.getHotel().getName());
         if (!roomBookings.isEmpty()) {
-            dto.setHotelName(roomBookings.get(0).getRoom().getHotel().getName());
             dto.setNumberOfGuests(roomBookings.get(0).getNumberOfGuests());
             dto.setCheckIn(roomBookings.get(0).getCheckIn());
             dto.setCheckOut(roomBookings.get(0).getCheckOut());

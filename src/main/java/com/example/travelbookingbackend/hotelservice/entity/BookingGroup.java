@@ -48,4 +48,8 @@ public class BookingGroup {
 
     @OneToMany(mappedBy = "bookingGroup", cascade = CascadeType.ALL)
     private List<RoomBookingV2> roomBookings;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "hotel_id", nullable = false)
+    private Hotel hotel;
 }
