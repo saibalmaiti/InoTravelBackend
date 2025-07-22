@@ -7,12 +7,9 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class HotelAnalyticsSummaryDTO {
+public class HotelBookingSummaryDTO {
     private long totalBookings;
     private long confirmedBookings;
     private long cancelledBookings;
-
-    private long totalIncome; // From confirmed
-    private long refundedAmount;
-    private long netEarnings;
+    private double occupancyRate;
 }
