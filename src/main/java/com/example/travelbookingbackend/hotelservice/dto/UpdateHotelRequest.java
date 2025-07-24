@@ -23,7 +23,7 @@ public class UpdateHotelRequest {
     private List<Long> amenityIds;
     private List<Long> tagIds;
 
-
+    @Valid
     private UpdateMediaDTO media;
 
     private List<NearbyAttractionDTO> nearbyAttractions;
