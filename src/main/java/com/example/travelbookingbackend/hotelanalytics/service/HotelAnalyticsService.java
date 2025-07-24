@@ -5,10 +5,7 @@ import com.example.travelbookingbackend.common.enums.RefundStatus;
 import com.example.travelbookingbackend.common.exception.ResourceNotFoundException;
 import com.example.travelbookingbackend.common.exception.UnAuthorizedAccessException;
 import com.example.travelbookingbackend.hotelanalytics.dto.*;
-import com.example.travelbookingbackend.hotelservice.entity.BookingGroup;
-import com.example.travelbookingbackend.hotelservice.entity.Hotel;
-import com.example.travelbookingbackend.hotelservice.entity.Room;
-import com.example.travelbookingbackend.hotelservice.entity.RoomBookingV2;
+import com.example.travelbookingbackend.hotelservice.entity.*;
 import com.example.travelbookingbackend.hotelservice.repo.BookingGroupRepo;
 import com.example.travelbookingbackend.hotelservice.repo.HotelRefundRepo;
 import com.example.travelbookingbackend.hotelservice.repo.HotelRepo;
@@ -93,7 +90,7 @@ public class HotelAnalyticsService {
         double totalIncome = netEarnings + totalRefund;
         Double result = hotelRefundRepo.sumRefundByStatusHotelIdInRange(hotelId, RefundStatus.COMPLETED, from, to);
         double processedRefund = result != null ? result : 0.0;
-        return  new HotelEarningSummaryDTO(totalIncome, totalRefund, processedRefund, netEarnings);
+        return new HotelEarningSummaryDTO(totalIncome, totalRefund, processedRefund, netEarnings);
     }
 
     public List<MonthlyEarningDto> getNetEarningsByMonth(Long hotelId, int year) {
@@ -123,7 +120,7 @@ public class HotelAnalyticsService {
     }
 
     public List<RecentBookingDto> getRecentBookings(Long hotelId, int days) {
-        if(days <=0 || days > 31)
+        if (days <= 0 || days > 31)
             throw new IllegalArgumentException("Invalid day range");
         LocalDateTime from = LocalDate.now().minusDays(days).atStartOfDay();
 
@@ -149,9 +146,9 @@ public class HotelAnalyticsService {
 
             return new RecentBookingDto(
                     bg.getBookingGroupCode(),
-                    user != null ?  user.getName(): "",
-                    user != null ?  user.getPhoneNumber(): "",
-                    user != null ?  user.getEmail(): "",
+                    user != null ? user.getName() : "",
+                    user != null ? user.getPhoneNumber() : "",
+                    user != null ? user.getEmail() : "",
                     checkIn,
                     checkOut,
                     totalRooms,
@@ -163,7 +160,7 @@ public class HotelAnalyticsService {
 
     public List<TodayCheckInDto> getTodayCheckIns(Long hotelId, LocalDate date) {
         LocalDate today = LocalDate.now();
-        if(date!=null)
+        if (date != null)
             today = date;
         List<RoomBookingV2> roomBookings = roomBookingV2Repo.findTodayCheckInsByHotel(hotelId, today);
 
@@ -212,4 +209,37 @@ public class HotelAnalyticsService {
     }
 
 
+    public BookingGroupDetailsDto searchBooking(String uid, String bookingCode) {
+        BookingGroup bookingGroup = bookingGroupRepo.findByBookingGroupCode(bookingCode).orElseThrow(() -> new ResourceNotFoundException("Invalid booking code"));
+        Hotel hotel = bookingGroup.getHotel();
+        if(hotel==null || !hotel.getPartner().getId().equals(uid))
+            throw new UnAuthorizedAccessException("This booking is not under any of your hotel");
+        List<RoomBookingV2> roomBookingV2List = bookingGroup.getRoomBookings();
+        User user = userRepo.findById(bookingGroup.getUserId()).orElse(null);
+        HotelRefund hotelRefund = hotelRefundRepo.findByBookingGroupCode(bookingCode).orElse(null);
+
+        BookingGroupDetailsDto bookingGroupDetailsDto = new BookingGroupDetailsDto();
+        bookingGroupDetailsDto.setBookingGroupCode(bookingGroup.getBookingGroupCode());
+        bookingGroupDetailsDto.setStatus(bookingGroup.getStatus());
+        bookingGroupDetailsDto.setTotalAmount(bookingGroup.getTotalPrice());
+        bookingGroupDetailsDto.setCreatedAt(bookingGroup.getCreatedAt());
+        bookingGroupDetailsDto.setHotelName(hotel.getName());
+        bookingGroupDetailsDto.setCheckinDate(roomBookingV2List.get(0).getCheckIn());
+        bookingGroupDetailsDto.setCheckoutDate(roomBookingV2List.get(0).getCheckOut());
+        bookingGroupDetailsDto.setNumberOfGuests(roomBookingV2List.get(0).getNumberOfGuests());
+        bookingGroupDetailsDto.setPaymentId(bookingGroup.getRazorpayPaymentId());
+        Map<String, Integer> roomType = roomBookingV2List.stream().collect(Collectors.toMap((roomBooking)->roomBooking.getRoom().getName(), RoomBookingV2::getNumberOfRooms));
+        bookingGroupDetailsDto.setRoomTypes(roomType);
+        if(user!=null) {
+            bookingGroupDetailsDto.setCustomerName(user.getName());
+            bookingGroupDetailsDto.setCustomerPhone(user.getPhoneNumber());
+            bookingGroupDetailsDto.setCustomerEmail(user.getEmail());
+        }
+        if(hotelRefund!=null) {
+            bookingGroupDetailsDto.setRefundAmount(hotelRefund.getRefundAmount());
+            bookingGroupDetailsDto.setRefundStatus(hotelRefund.getStatus());
+            bookingGroupDetailsDto.setRefundId(hotelRefund.getRazorpayRefundId());
+        }
+        return bookingGroupDetailsDto;
+    }
 }
