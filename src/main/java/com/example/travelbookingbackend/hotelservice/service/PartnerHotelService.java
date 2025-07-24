@@ -157,6 +157,7 @@ public class PartnerHotelService {
         }
 
         if (request.getMedia() != null) {
+            log.info("Updating hotel media");
             hotel.getMediaList().clear();
 
             if (request.getMedia().getImageUrls() != null) {
