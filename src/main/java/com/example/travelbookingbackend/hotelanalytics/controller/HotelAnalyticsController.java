@@ -54,6 +54,12 @@ public class HotelAnalyticsController {
         return ResponseEntity.ok().body(hotelAnalyticsService.getTodayCheckIns(hotelId, date));
     }
 
+    @GetMapping("/search/booking")
+    public ResponseEntity<BookingGroupDetailsDto> searchBooking(@RequestParam String bookingCode) {
+        String uid = getTokenUid();
+        return ResponseEntity.ok().body(hotelAnalyticsService.searchBooking(uid, bookingCode));
+    }
+
 
     private String getTokenUid() {
         SecurityContext securityContext = SecurityContextHolder.getContext();
