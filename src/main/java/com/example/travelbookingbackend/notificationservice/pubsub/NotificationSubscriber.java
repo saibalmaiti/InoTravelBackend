@@ -1,6 +1,9 @@
 package com.example.travelbookingbackend.notificationservice.pubsub;
 
-import com.example.travelbookingbackend.notificationservice.NotificationDTO;
+import com.example.travelbookingbackend.common.enums.NotificationEventType;
+import com.example.travelbookingbackend.notificationservice.dto.NotificationDTO;
+import com.example.travelbookingbackend.notificationservice.service.EmailSenderService;
+import com.example.travelbookingbackend.userquery.dto.ResponseUserQueryDTO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.cloud.spring.pubsub.core.subscriber.PubSubSubscriberTemplate;
 import com.google.cloud.spring.pubsub.support.BasicAcknowledgeablePubsubMessage;
@@ -8,7 +11,10 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailAuthenticationException;
 import org.springframework.stereotype.Service;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 
 @Slf4j
 @Service
@@ -16,6 +22,8 @@ import org.springframework.stereotype.Service;
 public class NotificationSubscriber {
 
     private final PubSubSubscriberTemplate subscriberTemplate;
+    private final TemplateEngine templateEngine;
+    private final EmailSenderService emailSenderService;
     private final ObjectMapper objectMapper;
 
     @Value("${pubsub.subscription.name}")
@@ -32,14 +40,54 @@ public class NotificationSubscriber {
             String json = message.getPubsubMessage().getData().toStringUtf8();
             NotificationDTO dto = objectMapper.readValue(json, NotificationDTO.class);
             log.info("Received DTO: {}", dto);
-
-            // TODO: process DTO
-
+            processMessageByEvent(dto);
             message.ack();
-        } catch (Exception ex) {
+        } catch (MailAuthenticationException ex) {
+            message.ack();
+            log.error("Mail Authentication Exception", ex);
+        }
+        catch (Exception ex) {
             log.error("Failed to process message", ex);
             message.nack(); // Let Pub/Sub retry
         }
+    }
+
+    private void processMessageByEvent(NotificationDTO notificationDTO) {
+        Context thymeleafContext = new Context();
+        NotificationEventType eventType = notificationDTO.getNotificationEventType();
+        String subject = null;
+        String body = null;
+        switch (eventType) {
+            case USER_QUERY_CREATED:
+                ResponseUserQueryDTO payload = objectMapper.convertValue(notificationDTO.getPayload(), ResponseUserQueryDTO.class);
+                subject = "We've received your query: " + payload.getTicketId();
+                thymeleafContext.setVariable("query", payload);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null?notificationDTO.getReceiverName():"");
+                body = templateEngine.process("query-created", thymeleafContext);
+                break;
+            case QUERY_RESPONSE_CREATED:
+                //todo
+                break;
+            case PARTNER_REGISTERED:
+                break;
+            case USER_REGISTERED:
+                break;
+            case HOTEL_REGISTERED:
+                break;
+            case BOOKING_CONFIRMED:
+                break;
+            case BOOKING_CANCELLED:
+                break;
+            case REFUND_COMPLETED:
+                break;
+            default:
+                log.error("Unknown event type: {}", eventType);
+                break;
+        }
+        if (subject != null && notificationDTO.getEmail() != null && body != null)
+            emailSenderService.send(notificationDTO.getEmail(), subject, body);
+        else
+            log.info("Invalid parameter to send email");
     }
 
 

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Query Acknowledgement</title>
+  <style>
+    .text {
+      color: #000000 !important;
+    }
+  </style>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background-color: #f7f7f7;">
+<table width="100%" style="background-color: #f7f7f7; padding: 20px;">
+  <tr>
+    <td>
+      <table align="center" width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 8px rgba(0,0,0,0.05);">
+
+        <!-- Header -->
+        <tr>
+          <td style="background-color: #004aad; padding: 20px; color: #ffffff;">
+            <h2 style="margin: 0;">Query Acknowledgement</h2>
+          </td>
+        </tr>
+
+        <!-- Body -->
+        <tr>
+          <td style="padding: 20px;">
+            <p style="font-size: 16px;" class="text">Hello <strong>[[${name}]]</strong>,</p>
+            <p style="font-size: 15px; color: #333;">We have received your query with the following details:</p>
+
+            <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
+              <tr>
+                <td style="width: 50%; padding: 10px;">
+                  <div style="font-weight: bold; font-size: 14px; color: #555;">Ticket ID</div>
+                  <div style="font-size: 15px;"  class="text">[[${query.ticketId}]]</div>
+                </td>
+                <td style="width: 50%; padding: 10px;">
+                  <div style="font-weight: bold; font-size: 14px; color: #555;">Subject</div>
+                  <div style="font-size: 15px;"  class="text">[[${query.subject}]]</div>
+                </td>
+              </tr>
+              <tr style="background-color: #f9f9f9;">
+                <td style="padding: 10px;">
+                  <div style="font-weight: bold; font-size: 14px; color: #555;">Message</div>
+                  <div style="font-size: 15px;"  class="text">[[${query.message}]]</div>
+                </td>
+                <td style="padding: 10px;">
+                  <div style="font-weight: bold; font-size: 14px; color: #555;">Status</div>
+                  <div style="font-size: 15px;"  class="text">[[${query.status}]]</div>
+                </td>
+              </tr>
+            </table>
+
+            <p style="font-size: 15px; margin-top: 20px;">We will get back to you shortly. Thank you for your patience.</p>
+          </td>
+        </tr>
+
+
+        <!-- Footer -->
+        <tr>
+          <td style="background-color: #f0f0f0; padding: 15px; text-align: center; font-size: 12px; color: #999;">
+            &copy; 2025 Ino Travels All rights reserved.
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

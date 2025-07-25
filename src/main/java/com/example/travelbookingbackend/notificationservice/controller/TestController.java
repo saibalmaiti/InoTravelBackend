@@ -1,6 +1,6 @@
 package com.example.travelbookingbackend.notificationservice.controller;
 
-import com.example.travelbookingbackend.notificationservice.NotificationDTO;
+import com.example.travelbookingbackend.notificationservice.dto.NotificationDTO;
 import com.example.travelbookingbackend.notificationservice.pubsub.NotificationPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;

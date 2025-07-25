@@ -1,6 +1,6 @@
 package com.example.travelbookingbackend.notificationservice.pubsub;
 
-import com.example.travelbookingbackend.notificationservice.NotificationDTO;
+import com.example.travelbookingbackend.notificationservice.dto.NotificationDTO;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.cloud.spring.pubsub.core.PubSubTemplate;
