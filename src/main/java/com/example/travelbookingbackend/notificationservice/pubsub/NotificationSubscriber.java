@@ -1,6 +1,7 @@
 package com.example.travelbookingbackend.notificationservice.pubsub;
 
 import com.example.travelbookingbackend.common.enums.NotificationEventType;
+import com.example.travelbookingbackend.hotelservice.dto.BookingConfirmationEmailDTO;
 import com.example.travelbookingbackend.notificationservice.dto.NotificationDTO;
 import com.example.travelbookingbackend.notificationservice.service.EmailSenderService;
 import com.example.travelbookingbackend.userquery.dto.ResponseUserQueryDTO;
@@ -66,7 +67,6 @@ public class NotificationSubscriber {
                 body = templateEngine.process("query-created", thymeleafContext);
                 break;
             case QUERY_RESPONSE_CREATED:
-                //todo
                 break;
             case PARTNER_REGISTERED:
                 break;
@@ -79,11 +79,16 @@ public class NotificationSubscriber {
                 break;
             case HOTEL_REGISTERED:
                 break;
-            case BOOKING_CONFIRMED:
+            case HOTEL_BOOKING_CONFIRMED:
+                BookingConfirmationEmailDTO bookingConfirmationEmailDTO = objectMapper.convertValue(notificationDTO.getPayload(), BookingConfirmationEmailDTO.class);
+                subject = "Hotel Booking Confirmation – Ino Travels";
+                thymeleafContext.setVariable("query", bookingConfirmationEmailDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null?notificationDTO.getReceiverName():"");
+                body = templateEngine.process("hotel-booking-confirmation", thymeleafContext);
                 break;
-            case BOOKING_CANCELLED:
+            case HOTEL_BOOKING_CANCELLED:
                 break;
-            case REFUND_COMPLETED:
+            case HOTEL_REFUND_COMPLETED:
                 break;
             default:
                 log.error("Unknown event type: {}", eventType);

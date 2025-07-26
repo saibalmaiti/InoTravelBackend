@@ -4,6 +4,7 @@ import com.example.travelbookingbackend.common.dto.PaginatedResponse;
 import com.example.travelbookingbackend.common.dto.PaymentConfirmationRequest;
 import com.example.travelbookingbackend.common.enums.BookingStatus;
 import com.example.travelbookingbackend.common.enums.LedgerStatus;
+import com.example.travelbookingbackend.common.enums.NotificationEventType;
 import com.example.travelbookingbackend.common.enums.RefundStatus;
 import com.example.travelbookingbackend.common.exception.*;
 import com.example.travelbookingbackend.common.util.RazorpayUtil;
@@ -11,6 +12,13 @@ import com.example.travelbookingbackend.hotelservice.dto.*;
 import com.example.travelbookingbackend.hotelservice.entity.*;
 import com.example.travelbookingbackend.hotelservice.mapper.BookingMapper;
 import com.example.travelbookingbackend.hotelservice.repo.*;
+import com.example.travelbookingbackend.notificationservice.dto.NotificationDTO;
+import com.example.travelbookingbackend.notificationservice.pubsub.NotificationPublisher;
+import com.example.travelbookingbackend.partnerservice.entity.Partner;
+import com.example.travelbookingbackend.profileservice.entity.User;
+import com.example.travelbookingbackend.profileservice.repository.UserRepo;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.razorpay.Order;
 import com.razorpay.RazorpayException;
 import com.razorpay.Refund;
@@ -49,6 +57,10 @@ public class PrivateRoomBookingService {
     private final HotelRefundRepo hotelRefundRepo;
     private final BookingMapper bookingMapper;
     private final RazorpayUtil razorpayUtil;
+    private final UserRepo userRepo;
+
+    private final ObjectMapper mapper;
+    private final NotificationPublisher notificationPublisher;
 
     @Transactional
     public BookingResponseDTO bookRoom(CreateBookingRequest request, String uid, Long hotelId) {
@@ -333,8 +345,38 @@ public class PrivateRoomBookingService {
             }
         }
         bookingGroupRepo.save(bookingGroup);
+        Hotel hotel = bookingGroup.getHotel();
+        User partnerUser = hotel.getPartner().getUser();
+        sendBookingConfirmationNotification(bookingGroup, hotel, partnerUser);
         log.info("Confirmed booking from {} for group {} with {} rooms", source, bookingGroup.getBookingGroupCode(), bookingGroup.getRoomBookings().size());
         return paidAt;
+    }
+    private void sendBookingConfirmationNotification(BookingGroup bookingGroup, Hotel hotel, User partnerUser) {
+        User customerUser = userRepo.findById(bookingGroup.getUserId()).orElse(null);
+        NotificationDTO notificationDTO = new NotificationDTO();
+        BookingConfirmationEmailDTO bookingConfirmationEmailDTO = new BookingConfirmationEmailDTO();
+        bookingConfirmationEmailDTO.setBookingGroupCode(bookingGroup.getBookingGroupCode());
+        bookingConfirmationEmailDTO.setHotelName(hotel.getName());
+        bookingConfirmationEmailDTO.setHotelAddress(hotel.getAddress());
+        bookingConfirmationEmailDTO.setContact(partnerUser.getPhoneNumber());
+        bookingConfirmationEmailDTO.setCheckInDate(bookingGroup.getRoomBookings().get(0).getCheckIn());
+        bookingConfirmationEmailDTO.setCheckOutDate(bookingGroup.getRoomBookings().get(0).getCheckOut());
+        bookingConfirmationEmailDTO.setNumberOfGuests(bookingGroup.getRoomBookings().get(0).getNumberOfGuests());
+        bookingConfirmationEmailDTO.setTotalPrice(bookingGroup.getTotalPrice());
+        if (customerUser != null) {
+            notificationDTO.setReceiverName(customerUser.getName());
+            notificationDTO.setEmail(customerUser.getEmail());
+            notificationDTO.setMobileNumber(customerUser.getPhoneNumber());
+        }
+        else {
+            log.error("Could not find customer details while sending hotel booking confirmation notification");
+            return;
+        }
+        notificationDTO.setNotificationEventType(NotificationEventType.HOTEL_BOOKING_CONFIRMED);
+        Map<String, Object> payloadMap = mapper.convertValue(bookingConfirmationEmailDTO, new TypeReference<>() {
+        });
+        notificationDTO.setPayload(payloadMap);
+        notificationPublisher.publishNotification(notificationDTO);
     }
 
     public PaginatedResponse<CombinedBookingResponseDTO> getAllBookingsOfUser(String uid, int page, int size, BookingStatus status) {
