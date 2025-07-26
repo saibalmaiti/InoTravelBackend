@@ -71,6 +71,11 @@ public class NotificationSubscriber {
             case PARTNER_REGISTERED:
                 break;
             case USER_REGISTERED:
+                subject = "Your journey begins here — Welcome to Ino Travels";
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null?notificationDTO.getReceiverName():"");
+                //todo:for now no url, change to home static url once hosted
+                thymeleafContext.setVariable("dashboardUrl", "#");
+                body = templateEngine.process("user-welcome", thymeleafContext);
                 break;
             case HOTEL_REGISTERED:
                 break;

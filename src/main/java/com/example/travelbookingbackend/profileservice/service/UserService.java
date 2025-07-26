@@ -1,7 +1,10 @@
 package com.example.travelbookingbackend.profileservice.service;
 
+import com.example.travelbookingbackend.common.enums.NotificationEventType;
 import com.example.travelbookingbackend.common.enums.Role;
 import com.example.travelbookingbackend.common.exception.FileValidationException;
+import com.example.travelbookingbackend.notificationservice.dto.NotificationDTO;
+import com.example.travelbookingbackend.notificationservice.pubsub.NotificationPublisher;
 import com.example.travelbookingbackend.profileservice.dto.UserDTO;
 import com.example.travelbookingbackend.profileservice.dto.UserUpdateDTO;
 import com.example.travelbookingbackend.profileservice.entity.User;
@@ -39,6 +42,8 @@ public class UserService {
 
     private final UserRepo userRepo;
     private final UserMapper userMapper;
+
+    private final NotificationPublisher notificationPublisher;
     @Transactional
     public ResponseEntity<UserDTO> createUser(UserDTO userDTO) {
         User user = userMapper.toEntity(userDTO);
@@ -53,6 +58,14 @@ public class UserService {
             //todo:need to add good exception for usuful error handling
             throw new RuntimeException(e);
         }
+        //create a welcome notification to user
+        NotificationDTO notificationDTO = new NotificationDTO();
+        notificationDTO.setReceiverName(createdUser.getName());
+        notificationDTO.setEmail(createdUser.getEmail());
+        notificationDTO.setMobileNumber(createdUser.getPhoneNumber());
+        notificationDTO.setNotificationEventType(NotificationEventType.USER_REGISTERED);
+        notificationPublisher.publishNotification(notificationDTO);
+
         return ResponseEntity.status(HttpStatus.CREATED).body(userMapper.toDto(createdUser));
     }
 
