@@ -71,6 +71,9 @@ public class NotificationSubscriber {
             case QUERY_RESPONSE_CREATED:
                 break;
             case PARTNER_REGISTERED:
+                subject = "We’ve Received Your Partner Registration – What’s Next";
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("partner-registration-pending", thymeleafContext);
                 break;
             case USER_REGISTERED:
                 subject = "Your journey begins here — Welcome to Ino Travels";
