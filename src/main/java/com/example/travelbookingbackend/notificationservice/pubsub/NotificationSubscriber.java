@@ -1,6 +1,7 @@
 package com.example.travelbookingbackend.notificationservice.pubsub;
 
 import com.example.travelbookingbackend.common.enums.NotificationEventType;
+import com.example.travelbookingbackend.hotelservice.dto.BookingCancellationEmailDTO;
 import com.example.travelbookingbackend.hotelservice.dto.BookingConfirmationEmailDTO;
 import com.example.travelbookingbackend.notificationservice.dto.NotificationDTO;
 import com.example.travelbookingbackend.notificationservice.service.EmailSenderService;
@@ -87,6 +88,11 @@ public class NotificationSubscriber {
                 body = templateEngine.process("hotel-booking-confirmation", thymeleafContext);
                 break;
             case HOTEL_BOOKING_CANCELLED:
+                BookingCancellationEmailDTO bookingCancellationEmailDTO = objectMapper.convertValue(notificationDTO.getPayload(), BookingCancellationEmailDTO.class);
+                subject = "Your Hotel Booking Has Been Cancelled – Check Refund Eligibility";
+                thymeleafContext.setVariable("query", bookingCancellationEmailDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null?notificationDTO.getReceiverName():"");
+                body = templateEngine.process("hotel-booking-cancelled", thymeleafContext);
                 break;
             case HOTEL_REFUND_COMPLETED:
                 break;

@@ -367,16 +367,14 @@ public class PrivateRoomBookingService {
             notificationDTO.setReceiverName(customerUser.getName());
             notificationDTO.setEmail(customerUser.getEmail());
             notificationDTO.setMobileNumber(customerUser.getPhoneNumber());
+            notificationDTO.setNotificationEventType(NotificationEventType.HOTEL_BOOKING_CONFIRMED);
+            Map<String, Object> payloadMap = mapper.convertValue(bookingConfirmationEmailDTO, new TypeReference<>() {
+            });
+            notificationDTO.setPayload(payloadMap);
+            notificationPublisher.publishNotification(notificationDTO);
         }
-        else {
+        else
             log.error("Could not find customer details while sending hotel booking confirmation notification");
-            return;
-        }
-        notificationDTO.setNotificationEventType(NotificationEventType.HOTEL_BOOKING_CONFIRMED);
-        Map<String, Object> payloadMap = mapper.convertValue(bookingConfirmationEmailDTO, new TypeReference<>() {
-        });
-        notificationDTO.setPayload(payloadMap);
-        notificationPublisher.publishNotification(notificationDTO);
     }
 
     public PaginatedResponse<CombinedBookingResponseDTO> getAllBookingsOfUser(String uid, int page, int size, BookingStatus status) {
@@ -457,6 +455,7 @@ public class PrivateRoomBookingService {
                 hotelRefund.setStatus(RefundStatus.INITIATED);
                 hotelRefundRepo.save(hotelRefund);
             }
+            sendBookingCancellationNotification(bookingGroup, eligibleForRefund, refundAmount);
         } catch (InvalidRequestException | UnAuthorizedAccessException e) {
             log.error("Error cancelling booking: {}", e.getMessage());
             throw e;
@@ -468,6 +467,31 @@ public class PrivateRoomBookingService {
             log.error("UnexpectedError cancelling booking: {}", e.getMessage());
             throw new BookingProcessingException("Unexpected error cancelling booking");
         }
+
+    }
+    private void sendBookingCancellationNotification(BookingGroup bookingGroup, boolean eligibleForRefund, double refundAmount) {
+        BookingCancellationEmailDTO bookingCancellationEmailDTO = new BookingCancellationEmailDTO();
+        bookingCancellationEmailDTO.setBookingId(bookingGroup.getBookingGroupCode());
+        bookingCancellationEmailDTO.setHotelName(bookingGroup.getHotel().getName());
+        bookingCancellationEmailDTO.setHotelAddress(bookingGroup.getHotel().getAddress());
+        bookingCancellationEmailDTO.setCheckInDate(bookingGroup.getRoomBookings().get(0).getCheckIn());
+        bookingCancellationEmailDTO.setCheckOutDate(bookingGroup.getRoomBookings().get(0).getCheckOut());
+        bookingCancellationEmailDTO.setEligibleForRefund(eligibleForRefund);
+        bookingCancellationEmailDTO.setRefundAmount(refundAmount);
+        User customer = userRepo.findById(bookingGroup.getUserId()).orElse(null);
+        NotificationDTO notificationDTO = new NotificationDTO();
+        if(customer != null) {
+            notificationDTO.setReceiverName(customer.getName());
+            notificationDTO.setEmail(customer.getEmail());
+            notificationDTO.setMobileNumber(customer.getPhoneNumber());
+            notificationDTO.setNotificationEventType(NotificationEventType.HOTEL_BOOKING_CANCELLED);
+            Map<String, Object> payloadMap = mapper.convertValue(bookingCancellationEmailDTO, new TypeReference<>() {
+            });
+            notificationDTO.setPayload(payloadMap);
+            notificationPublisher.publishNotification(notificationDTO);
+        }
+        else
+            log.error("Could not find customer details while sending hotel booking cancellation notification");
 
     }
 
