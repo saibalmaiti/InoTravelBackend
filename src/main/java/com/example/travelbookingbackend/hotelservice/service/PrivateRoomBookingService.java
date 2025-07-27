@@ -503,6 +503,28 @@ public class PrivateRoomBookingService {
         if (reason != null)
             hotelRefund.setFailureReason(reason);
         hotelRefundRepo.save(hotelRefund);
+        sendRefundCompleteNotification(hotelRefund);
+    }
+    private void sendRefundCompleteNotification(HotelRefund hotelRefund) {
+        BookingGroup bookingGroup = bookingGroupRepo.findByBookingGroupCode(hotelRefund.getBookingGroupCode()).orElse(null);
+        if(bookingGroup != null) {
+            User customer = userRepo.findById(bookingGroup.getUserId()).orElse(null);
+            if(customer != null) {
+                NotificationDTO notificationDTO = new NotificationDTO();
+                notificationDTO.setReceiverName(customer.getName());
+                notificationDTO.setEmail(customer.getEmail());
+                notificationDTO.setMobileNumber(customer.getPhoneNumber());
+                notificationDTO.setNotificationEventType(NotificationEventType.HOTEL_REFUND_COMPLETED);
+                Map<String, Object> payloadMap = mapper.convertValue(hotelRefund, new TypeReference<>() {
+                });
+                notificationDTO.setPayload(payloadMap);
+                notificationPublisher.publishNotification(notificationDTO);
+            }
+            else
+                log.error("Could not find customer details while sending hotel refund completion notification");
+        }
+        else
+            log.error("Could not find booking details while sending hotel refund completion notification");
     }
 
     public CancelStatusResponse getRefundStatus(String uid, String bookingGroupCode) {

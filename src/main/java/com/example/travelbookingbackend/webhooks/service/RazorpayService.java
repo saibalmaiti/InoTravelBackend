@@ -1,4 +1,4 @@
-package com.example.travelbookingbackend.webhooks.serevice;
+package com.example.travelbookingbackend.webhooks.service;
 
 import com.example.travelbookingbackend.common.enums.RefundStatus;
 import com.example.travelbookingbackend.hotelservice.service.PrivateRoomBookingService;

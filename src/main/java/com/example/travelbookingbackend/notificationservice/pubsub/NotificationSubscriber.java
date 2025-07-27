@@ -1,8 +1,10 @@
 package com.example.travelbookingbackend.notificationservice.pubsub;
 
 import com.example.travelbookingbackend.common.enums.NotificationEventType;
+import com.example.travelbookingbackend.common.enums.RefundStatus;
 import com.example.travelbookingbackend.hotelservice.dto.BookingCancellationEmailDTO;
 import com.example.travelbookingbackend.hotelservice.dto.BookingConfirmationEmailDTO;
+import com.example.travelbookingbackend.hotelservice.entity.HotelRefund;
 import com.example.travelbookingbackend.notificationservice.dto.NotificationDTO;
 import com.example.travelbookingbackend.notificationservice.service.EmailSenderService;
 import com.example.travelbookingbackend.userquery.dto.ResponseUserQueryDTO;
@@ -47,8 +49,7 @@ public class NotificationSubscriber {
         } catch (MailAuthenticationException ex) {
             message.ack();
             log.error("Mail Authentication Exception", ex);
-        }
-        catch (Exception ex) {
+        } catch (Exception ex) {
             log.error("Failed to process message", ex);
             message.nack(); // Let Pub/Sub retry
         }
@@ -64,7 +65,7 @@ public class NotificationSubscriber {
                 ResponseUserQueryDTO payload = objectMapper.convertValue(notificationDTO.getPayload(), ResponseUserQueryDTO.class);
                 subject = "We've received your query: " + payload.getTicketId();
                 thymeleafContext.setVariable("query", payload);
-                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null?notificationDTO.getReceiverName():"");
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
                 body = templateEngine.process("query-created", thymeleafContext);
                 break;
             case QUERY_RESPONSE_CREATED:
@@ -73,7 +74,7 @@ public class NotificationSubscriber {
                 break;
             case USER_REGISTERED:
                 subject = "Your journey begins here — Welcome to Ino Travels";
-                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null?notificationDTO.getReceiverName():"");
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
                 //todo:for now no url, change to home static url once hosted
                 thymeleafContext.setVariable("dashboardUrl", "#");
                 body = templateEngine.process("user-welcome", thymeleafContext);
@@ -84,17 +85,23 @@ public class NotificationSubscriber {
                 BookingConfirmationEmailDTO bookingConfirmationEmailDTO = objectMapper.convertValue(notificationDTO.getPayload(), BookingConfirmationEmailDTO.class);
                 subject = "Hotel Booking Confirmation – Ino Travels";
                 thymeleafContext.setVariable("query", bookingConfirmationEmailDTO);
-                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null?notificationDTO.getReceiverName():"");
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
                 body = templateEngine.process("hotel-booking-confirmation", thymeleafContext);
                 break;
             case HOTEL_BOOKING_CANCELLED:
                 BookingCancellationEmailDTO bookingCancellationEmailDTO = objectMapper.convertValue(notificationDTO.getPayload(), BookingCancellationEmailDTO.class);
                 subject = "Your Hotel Booking Has Been Cancelled – Check Refund Eligibility";
                 thymeleafContext.setVariable("query", bookingCancellationEmailDTO);
-                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null?notificationDTO.getReceiverName():"");
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
                 body = templateEngine.process("hotel-booking-cancelled", thymeleafContext);
                 break;
             case HOTEL_REFUND_COMPLETED:
+                HotelRefund hotelRefund = objectMapper.convertValue(notificationDTO.getPayload(), HotelRefund.class);
+                subject = "Refund Processed Successfully – Booking " + hotelRefund.getBookingGroupCode() + " | Ino Travels";
+                thymeleafContext.setVariable("query", hotelRefund);
+                thymeleafContext.setVariable("isSuccess", hotelRefund.getStatus().equals(RefundStatus.COMPLETED));
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("refund-completed", thymeleafContext);
                 break;
             default:
                 log.error("Unknown event type: {}", eventType);

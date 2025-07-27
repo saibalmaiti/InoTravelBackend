@@ -1,6 +1,6 @@
 package com.example.travelbookingbackend.webhooks.controller;
 
-import com.example.travelbookingbackend.webhooks.serevice.RazorpayService;
+import com.example.travelbookingbackend.webhooks.service.RazorpayService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
