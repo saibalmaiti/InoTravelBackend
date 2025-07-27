@@ -1,8 +1,11 @@
 package com.example.travelbookingbackend.partnerservice.service;
 
+import com.example.travelbookingbackend.common.enums.NotificationEventType;
 import com.example.travelbookingbackend.common.enums.PartnerStatus;
 import com.example.travelbookingbackend.common.exception.PartnerDoesNotExsistException;
 import com.example.travelbookingbackend.common.exception.UserDoesnotExistsException;
+import com.example.travelbookingbackend.notificationservice.dto.NotificationDTO;
+import com.example.travelbookingbackend.notificationservice.pubsub.NotificationPublisher;
 import com.example.travelbookingbackend.partnerservice.dto.PartnerRegistrationRequest;
 import com.example.travelbookingbackend.partnerservice.dto.PartnerUpdateRequest;
 import com.example.travelbookingbackend.partnerservice.dto.PublicPartnerResponse;
@@ -26,6 +29,8 @@ public class PartnerService {
     private final PartnerRegistrationRequestMapper partnerRegistrationRequestMapper;
     private final PublicPartnerResponseMapper publicPartnerResponseMapper;
 
+    private final NotificationPublisher notificationPublisher;
+
     public PublicPartnerResponse registerPartner(String firebaseUid, PartnerRegistrationRequest request) {
         User user = userRepository.findById(firebaseUid)
                 .orElseThrow(() -> new UserDoesnotExistsException("User not found"));
@@ -44,6 +49,14 @@ public class PartnerService {
 
         Partner createdPartner = partnerRepository.save(partner);
 //        setUserRole(firebaseUid, Role.PARTNER);
+
+        //Generate a partner registration event
+        NotificationDTO notificationDTO = new NotificationDTO();
+        notificationDTO.setReceiverName(user.getName());
+        notificationDTO.setEmail(user.getEmail());
+        notificationDTO.setMobileNumber(user.getPhoneNumber());
+        notificationDTO.setNotificationEventType(NotificationEventType.PARTNER_REGISTERED);
+        notificationPublisher.publishNotification(notificationDTO);
 
         return publicPartnerResponseMapper.toPublicPartnerResponse(createdPartner);
     }

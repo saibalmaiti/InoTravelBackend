@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Refund Status</title>
+  <style>
+    .im { color: #000000 !important; }
+  </style>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f4f4;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+  <tr>
+    <td>
+      <table align="center" width="600" cellpadding="0" cellspacing="0"
+             style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+
+        <!-- Header -->
+        <tr>
+          <td th:if="${isSuccess}" style="background-color: #2ecc71; padding: 20px; color: #ffffff; text-align: center;">
+            <h2 style="margin: 0;">Refund Processed Successfully</h2>
+          </td>
+          <td th:unless="${isSuccess}" style="background-color: #e74c3c; padding: 20px; color: #ffffff; text-align: center;">
+            <h2 style="margin: 0;">Refund Failed</h2>
+          </td>
+        </tr>
+
+        <!-- Body -->
+        <tr>
+          <td style="padding: 30px;">
+            <p style="font-size: 16px;">Hello <strong class="im">[[${name}]]</strong>,</p>
+
+            <!-- Success Message -->
+            <div th:if="${isSuccess}">
+              <p style="font-size: 15px; color: #333;">
+                We’re writing to let you know that your refund has been <strong>successfully processed by our payment partner (Razorpay)</strong> for the cancelled booking.
+              </p>
+            </div>
+
+            <!-- Failure Message -->
+            <div th:unless="${isSuccess}">
+              <p style="font-size: 15px; color: #333;">
+                We regret to inform you that your refund attempt for the booking below has <strong>failed</strong> due to the following reason:
+              </p>
+              <p style="font-size: 14px; color: #e74c3c; font-weight: bold;">
+                [[${query.failureReason}]]
+              </p>
+              <p style="font-size: 14px; margin-top: 10px;">
+                Please contact support with your booking ID.
+              </p>
+            </div>
+
+            <!-- Common Booking Info -->
+            <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+              <tr>
+                <td style="padding: 10px; font-weight: bold; color: #555;">Booking ID:</td>
+                <td style="padding: 10px;">[[${query.bookingGroupCode}]]</td>
+              </tr>
+
+              <tr th:if="${isSuccess}">
+                <td style="padding: 10px; font-weight: bold; color: #555;">Refund Amount:</td>
+                <td style="padding: 10px;">₹[[${query.refundAmount}]]</td>
+              </tr>
+              <tr style="background-color: #f9f9f9;" th:if="${isSuccess}">
+                <td style="padding: 10px; font-weight: bold; color: #555;">Refund Date:</td>
+                <td style="padding: 10px;">[[${query.updatedAt}]]</td>
+              </tr>
+            </table>
+
+            <!-- Refund Success Footer -->
+            <div th:if="${isSuccess}">
+              <p style="font-size: 15px; margin-top: 25px;">
+                Depending on your bank or payment method, it may take up to <strong>5–7 working days</strong> for the refunded amount to reflect in your account.
+              </p>
+              <p style="font-size: 14px; margin-top: 20px;">
+                We hope to welcome you again on your next trip — whether it’s a hotel stay, a curated tour, or a cozy car ride in your travel plans.
+              </p>
+            </div>
+
+            <!-- Closing -->
+            <p style="font-size: 14px; margin-top: 25px;">
+              For any questions or support, feel free to reach out to our team at <a href="mailto:support@inotravels.com">support@inotravels.com</a>.
+            </p>
+
+            <p style="font-size: 14px; color: #666;">
+              Regards,<br/>
+              <strong>Team Ino Travels</strong><br/>
+            </p>
+          </td>
+        </tr>
+
+        <!-- Footer -->
+        <tr>
+          <td style="background-color: #f0f0f0; padding: 15px; text-align: center; font-size: 12px; color: #999;">
+            &copy; 2025 Ino Travels. All rights reserved.
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

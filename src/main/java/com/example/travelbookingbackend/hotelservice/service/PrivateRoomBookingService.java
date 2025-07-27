@@ -4,6 +4,7 @@ import com.example.travelbookingbackend.common.dto.PaginatedResponse;
 import com.example.travelbookingbackend.common.dto.PaymentConfirmationRequest;
 import com.example.travelbookingbackend.common.enums.BookingStatus;
 import com.example.travelbookingbackend.common.enums.LedgerStatus;
+import com.example.travelbookingbackend.common.enums.NotificationEventType;
 import com.example.travelbookingbackend.common.enums.RefundStatus;
 import com.example.travelbookingbackend.common.exception.*;
 import com.example.travelbookingbackend.common.util.RazorpayUtil;
@@ -11,6 +12,13 @@ import com.example.travelbookingbackend.hotelservice.dto.*;
 import com.example.travelbookingbackend.hotelservice.entity.*;
 import com.example.travelbookingbackend.hotelservice.mapper.BookingMapper;
 import com.example.travelbookingbackend.hotelservice.repo.*;
+import com.example.travelbookingbackend.notificationservice.dto.NotificationDTO;
+import com.example.travelbookingbackend.notificationservice.pubsub.NotificationPublisher;
+import com.example.travelbookingbackend.partnerservice.entity.Partner;
+import com.example.travelbookingbackend.profileservice.entity.User;
+import com.example.travelbookingbackend.profileservice.repository.UserRepo;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.razorpay.Order;
 import com.razorpay.RazorpayException;
 import com.razorpay.Refund;
@@ -49,6 +57,10 @@ public class PrivateRoomBookingService {
     private final HotelRefundRepo hotelRefundRepo;
     private final BookingMapper bookingMapper;
     private final RazorpayUtil razorpayUtil;
+    private final UserRepo userRepo;
+
+    private final ObjectMapper mapper;
+    private final NotificationPublisher notificationPublisher;
 
     @Transactional
     public BookingResponseDTO bookRoom(CreateBookingRequest request, String uid, Long hotelId) {
@@ -333,8 +345,36 @@ public class PrivateRoomBookingService {
             }
         }
         bookingGroupRepo.save(bookingGroup);
+        Hotel hotel = bookingGroup.getHotel();
+        User partnerUser = hotel.getPartner().getUser();
+        sendBookingConfirmationNotification(bookingGroup, hotel, partnerUser);
         log.info("Confirmed booking from {} for group {} with {} rooms", source, bookingGroup.getBookingGroupCode(), bookingGroup.getRoomBookings().size());
         return paidAt;
+    }
+    private void sendBookingConfirmationNotification(BookingGroup bookingGroup, Hotel hotel, User partnerUser) {
+        User customerUser = userRepo.findById(bookingGroup.getUserId()).orElse(null);
+        NotificationDTO notificationDTO = new NotificationDTO();
+        BookingConfirmationEmailDTO bookingConfirmationEmailDTO = new BookingConfirmationEmailDTO();
+        bookingConfirmationEmailDTO.setBookingGroupCode(bookingGroup.getBookingGroupCode());
+        bookingConfirmationEmailDTO.setHotelName(hotel.getName());
+        bookingConfirmationEmailDTO.setHotelAddress(hotel.getAddress());
+        bookingConfirmationEmailDTO.setContact(partnerUser.getPhoneNumber());
+        bookingConfirmationEmailDTO.setCheckInDate(bookingGroup.getRoomBookings().get(0).getCheckIn());
+        bookingConfirmationEmailDTO.setCheckOutDate(bookingGroup.getRoomBookings().get(0).getCheckOut());
+        bookingConfirmationEmailDTO.setNumberOfGuests(bookingGroup.getRoomBookings().get(0).getNumberOfGuests());
+        bookingConfirmationEmailDTO.setTotalPrice(bookingGroup.getTotalPrice());
+        if (customerUser != null) {
+            notificationDTO.setReceiverName(customerUser.getName());
+            notificationDTO.setEmail(customerUser.getEmail());
+            notificationDTO.setMobileNumber(customerUser.getPhoneNumber());
+            notificationDTO.setNotificationEventType(NotificationEventType.HOTEL_BOOKING_CONFIRMED);
+            Map<String, Object> payloadMap = mapper.convertValue(bookingConfirmationEmailDTO, new TypeReference<>() {
+            });
+            notificationDTO.setPayload(payloadMap);
+            notificationPublisher.publishNotification(notificationDTO);
+        }
+        else
+            log.error("Could not find customer details while sending hotel booking confirmation notification");
     }
 
     public PaginatedResponse<CombinedBookingResponseDTO> getAllBookingsOfUser(String uid, int page, int size, BookingStatus status) {
@@ -415,6 +455,7 @@ public class PrivateRoomBookingService {
                 hotelRefund.setStatus(RefundStatus.INITIATED);
                 hotelRefundRepo.save(hotelRefund);
             }
+            sendBookingCancellationNotification(bookingGroup, eligibleForRefund, refundAmount);
         } catch (InvalidRequestException | UnAuthorizedAccessException e) {
             log.error("Error cancelling booking: {}", e.getMessage());
             throw e;
@@ -428,6 +469,31 @@ public class PrivateRoomBookingService {
         }
 
     }
+    private void sendBookingCancellationNotification(BookingGroup bookingGroup, boolean eligibleForRefund, double refundAmount) {
+        BookingCancellationEmailDTO bookingCancellationEmailDTO = new BookingCancellationEmailDTO();
+        bookingCancellationEmailDTO.setBookingId(bookingGroup.getBookingGroupCode());
+        bookingCancellationEmailDTO.setHotelName(bookingGroup.getHotel().getName());
+        bookingCancellationEmailDTO.setHotelAddress(bookingGroup.getHotel().getAddress());
+        bookingCancellationEmailDTO.setCheckInDate(bookingGroup.getRoomBookings().get(0).getCheckIn());
+        bookingCancellationEmailDTO.setCheckOutDate(bookingGroup.getRoomBookings().get(0).getCheckOut());
+        bookingCancellationEmailDTO.setEligibleForRefund(eligibleForRefund);
+        bookingCancellationEmailDTO.setRefundAmount(refundAmount);
+        User customer = userRepo.findById(bookingGroup.getUserId()).orElse(null);
+        NotificationDTO notificationDTO = new NotificationDTO();
+        if(customer != null) {
+            notificationDTO.setReceiverName(customer.getName());
+            notificationDTO.setEmail(customer.getEmail());
+            notificationDTO.setMobileNumber(customer.getPhoneNumber());
+            notificationDTO.setNotificationEventType(NotificationEventType.HOTEL_BOOKING_CANCELLED);
+            Map<String, Object> payloadMap = mapper.convertValue(bookingCancellationEmailDTO, new TypeReference<>() {
+            });
+            notificationDTO.setPayload(payloadMap);
+            notificationPublisher.publishNotification(notificationDTO);
+        }
+        else
+            log.error("Could not find customer details while sending hotel booking cancellation notification");
+
+    }
 
     public void updateRefundStatus(String refundId, String paymentId,RefundStatus refundStatus, String reason) {
         HotelRefund hotelRefund = hotelRefundRepo.findByRazorpayRefundId(refundId).orElseThrow(() -> new ResourceNotFoundException("Refund record not found"));
@@ -437,6 +503,28 @@ public class PrivateRoomBookingService {
         if (reason != null)
             hotelRefund.setFailureReason(reason);
         hotelRefundRepo.save(hotelRefund);
+        sendRefundCompleteNotification(hotelRefund);
+    }
+    private void sendRefundCompleteNotification(HotelRefund hotelRefund) {
+        BookingGroup bookingGroup = bookingGroupRepo.findByBookingGroupCode(hotelRefund.getBookingGroupCode()).orElse(null);
+        if(bookingGroup != null) {
+            User customer = userRepo.findById(bookingGroup.getUserId()).orElse(null);
+            if(customer != null) {
+                NotificationDTO notificationDTO = new NotificationDTO();
+                notificationDTO.setReceiverName(customer.getName());
+                notificationDTO.setEmail(customer.getEmail());
+                notificationDTO.setMobileNumber(customer.getPhoneNumber());
+                notificationDTO.setNotificationEventType(NotificationEventType.HOTEL_REFUND_COMPLETED);
+                Map<String, Object> payloadMap = mapper.convertValue(hotelRefund, new TypeReference<>() {
+                });
+                notificationDTO.setPayload(payloadMap);
+                notificationPublisher.publishNotification(notificationDTO);
+            }
+            else
+                log.error("Could not find customer details while sending hotel refund completion notification");
+        }
+        else
+            log.error("Could not find booking details while sending hotel refund completion notification");
     }
 
     public CancelStatusResponse getRefundStatus(String uid, String bookingGroupCode) {

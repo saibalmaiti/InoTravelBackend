@@ -1,11 +1,10 @@
-package com.example.travelbookingbackend.notificationservice;
+package com.example.travelbookingbackend.notificationservice.dto;
 
 import com.example.travelbookingbackend.common.enums.NotificationEventType;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.io.Serializable;
 import java.util.Map;
 
 @Data
