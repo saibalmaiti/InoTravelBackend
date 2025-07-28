@@ -91,4 +91,7 @@ public interface BookingGroupRepo extends JpaRepository<BookingGroup, Long> {
             @Param("from") LocalDateTime from
     );
 
+    @Query("SELECT DISTINCT bg FROM BookingGroup bg JOIN bg.roomBookings rb WHERE rb.checkIn = :checkInDate")
+    List<BookingGroup> findByCheckInDateInAnyRoom(@Param("checkInDate") LocalDate checkInDate);
+
 }
