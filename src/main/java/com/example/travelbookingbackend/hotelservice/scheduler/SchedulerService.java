@@ -79,7 +79,7 @@ public class SchedulerService {
 
     @Transactional
     public int checkInScheduler(LocalDate tomorrow) {
-        List<BookingGroup> bookingGroups = bookingGroupRepo.findByCheckInDateInAnyRoom(tomorrow);
+        List<BookingGroup> bookingGroups = bookingGroupRepo.findConfirmedByCheckInDate(tomorrow);
         Set<String> userIdList = bookingGroups.stream().map(BookingGroup::getUserId).collect(Collectors.toSet());
         Map<String, User> userList = userRepo.findAllById(userIdList).stream().collect(Collectors.toMap(User::getUid, Function.identity()));
         for(BookingGroup bookingGroup : bookingGroups) {
