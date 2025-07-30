@@ -30,10 +30,10 @@ public class FirebaseTokenFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
 
         // Skip filtering for public endpoints
-        if (pathMatcher.match("/v1/public/**", path) || pathMatcher.match("/v1/webhooks/razorpay/**", path)) {
-            filterChain.doFilter(request, response);
-            return;
-        }
+//        if (pathMatcher.match("/v1/public/**", path) || pathMatcher.match("/v1/webhooks/razorpay/**", path)) {
+//            filterChain.doFilter(request, response);
+//            return;
+//        }
 
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
@@ -69,6 +69,15 @@ public class FirebaseTokenFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return pathMatcher.match("/v1/public/**", path)
+                || pathMatcher.match("/v1/webhooks/razorpay/**", path)
+                || path.startsWith("/swagger-ui")
+                || path.startsWith("/v3/api-docs");
     }
 
     private void sendUnauthorized(HttpServletResponse response, String message) throws IOException {
