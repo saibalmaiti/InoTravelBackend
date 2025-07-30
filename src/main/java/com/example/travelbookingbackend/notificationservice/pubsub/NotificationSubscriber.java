@@ -36,7 +36,7 @@ public class NotificationSubscriber {
     @PostConstruct
     public void subscribe() {
         subscriberTemplate.subscribe(subscriptionName, this::handleMessage);
-        System.out.println("Subscribed to: " + subscriptionName);
+        log.info("Subscribed to: {}", subscriptionName);
     }
 
     private void handleMessage(BasicAcknowledgeablePubsubMessage message) {

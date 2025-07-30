@@ -8,11 +8,11 @@
         <version>3.5.3</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
-    <groupId>com.example</groupId>
-    <artifactId>travel-booking-backend</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
-    <name>travel-booking-backend</name>
-    <description>travel-booking-backend</description>
+    <groupId>com.inohub.travel</groupId>
+    <artifactId>inohub-travel-backend</artifactId>
+    <version>1.0.0</version>
+    <name>inohub-travel-backend</name>
+    <description>Backend system for Ino Hub's travel operations including car bookings, hotel reservations, and travel packages</description>
     <url/>
     <licenses>
         <license/>
