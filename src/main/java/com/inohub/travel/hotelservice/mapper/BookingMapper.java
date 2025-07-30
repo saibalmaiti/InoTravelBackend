@@ -1,11 +1,8 @@
 package com.inohub.travel.hotelservice.mapper;
 
-import com.inohub.travel.hotelservice.dto.BookingResponseDTO;
 import com.inohub.travel.hotelservice.dto.CombinedBookingResponseDTO;
-import com.inohub.travel.hotelservice.dto.CreateBookingRequest;
 import com.inohub.travel.hotelservice.dto.RoomBookingResponseDTO;
 import com.inohub.travel.hotelservice.entity.BookingGroup;
-import com.inohub.travel.hotelservice.entity.RoomBooking;
 import com.inohub.travel.hotelservice.entity.RoomBookingV2;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -14,23 +11,7 @@ import java.util.List;
 
 @Mapper(componentModel = "spring")
 public interface BookingMapper {
-    @Mapping(target = "userId", ignore = true)
-    @Mapping(target = "updatedAt", ignore = true)
-    @Mapping(target = "totalPrice", ignore = true)
-    @Mapping(target = "status", ignore = true)
-    @Mapping(target = "room", ignore = true)
-    @Mapping(target = "razorpayPaymentId", ignore = true)
-    @Mapping(target = "razorpayOrderId", ignore = true)
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "createdAt", ignore = true)
-    @Mapping(target = "checkIn", source = "checkInDate")
-    @Mapping(target = "bookingCode", ignore = true)
-    @Mapping(target = "checkOut", source = "checkOutDate")
-    RoomBooking toEntity(CreateBookingRequest createBookingRequest);
 
-    @Mapping(target = "bookingId", source = "bookingCode")
-    @Mapping(target = "amount", source = "totalPrice")
-    BookingResponseDTO toDto(RoomBooking roomBooking);
 
     @Mapping(source = "room.name", target = "roomName")
     @Mapping(source = "bookingCode", target = "roomBookingCode")

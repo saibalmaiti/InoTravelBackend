@@ -47,8 +47,6 @@ import java.util.stream.Collectors;
 public class PrivateRoomBookingService {
     private final RoomRepo roomRepo;
     private final HotelRepo hotelRepo;
-    private final RoomBookingRepo roomBookingRepo;
-    private final RoomBookingLedgerRepo roomBookingLedgerRepo;
     private final BookingGroupRepo bookingGroupRepo;
     private final RoomBookingV2Repo roomBookingV2Repo;
     private final RoomBookingLedgeV2rRepo roomBookingLedgeV2rRepo;
@@ -61,76 +59,6 @@ public class PrivateRoomBookingService {
     private final ObjectMapper mapper;
     private final NotificationPublisher notificationPublisher;
 
-    @Transactional
-    public BookingResponseDTO bookRoom(CreateBookingRequest request, String uid, Long hotelId) {
-        try {
-            //Room id validation
-            Room room = roomRepo.findById(request.getRoomId()).orElseThrow(() -> new ResourceNotFoundException("Room not found"));
-            //hotel id validation
-            Hotel hotel = room.getHotel();
-            if (hotel == null) throw new InvalidRequestException("Hotel not found");
-            if (!hotel.getId().equals(hotelId)) throw new InvalidRequestException("Room Does not belong to hotel");
-
-            LocalDate checkIn = request.getCheckInDate();
-            LocalDate checkOut = request.getCheckOutDate();
-            int numRooms = request.getNumberOfRooms();
-            //date validation
-            if (checkIn == null || checkOut == null || checkIn.isAfter(checkOut) || checkIn.isBefore(LocalDate.now()) || checkIn.isEqual(checkOut)) {
-                throw new InvalidRequestException("Invalid check-in or check-out dates");
-            }
-            // Check room availability for each date in range
-            List<LocalDate> dates = checkIn.datesUntil(checkOut).toList();
-            for (LocalDate date : dates) {
-                int bookedCount = roomBookingLedgerRepo.getTotalBookedCountByRoomIdAndDateAndStatusIn(room.getId(), date, List.of(LedgerStatus.PENDING, LedgerStatus.CONFIRMED));
-                if (bookedCount + numRooms > room.getTotalRooms()) {
-                    throw new RoomUnavailableException("Only " + (room.getTotalRooms() - bookedCount) + " Room available for date: " + date);
-                }
-            }
-            log.info("Room with id {} is available for the dates checkin:{} - checkout:{}", room.getId(), checkIn, checkOut);
-
-            // Calculate price
-            long numNights = ChronoUnit.DAYS.between(checkIn, checkOut);
-            double totalAmount = room.getPricePerNight().multiply(BigDecimal.valueOf(numRooms)).multiply(BigDecimal.valueOf(numNights)).doubleValue();
-            //generate a booking id
-            String bookingCode = generateBookingId();
-
-            //Razorpay order creation
-            Order razorpayOrder = razorpayUtil.createOrder((int) (totalAmount * 100), "INR", bookingCode, "HOTEL");
-
-            //create a room booking
-            RoomBooking roomBooking = bookingMapper.toEntity(request);
-            roomBooking.setUserId(uid);
-            roomBooking.setRoom(room);
-            roomBooking.setStatus(BookingStatus.PENDING);
-            roomBooking.setTotalPrice(totalAmount);
-            roomBooking.setBookingCode(bookingCode);
-            roomBooking.setRazorpayOrderId(razorpayOrder.get("id"));
-            RoomBooking createdBooking = roomBookingRepo.save(roomBooking);
-            log.info("Booking created: {}", createdBooking.getBookingCode());
-
-            // Create ledger entries
-            int count = 0;
-            for (LocalDate date : dates) {
-                roomBookingLedgerRepo.upsertLedger(room.getId(), roomBooking.getId(), date, numRooms, LedgerStatus.PENDING.name());
-                count++;
-            }
-            log.info(" {} : Ledger entries created", count);
-
-            return bookingMapper.toDto(createdBooking);
-        } catch (ResourceNotFoundException | RoomUnavailableException | InvalidRequestException e) {
-            log.error("Booking failed: {}", e.getMessage());
-            throw e;
-        } catch (DataIntegrityViolationException e) {
-            log.error("Ledger constraint violation or duplicate insert: {}", e.getMessage(), e);
-            throw new RoomUnavailableException("Selected rooms are no longer available. Please try again.");
-        } catch (RazorpayException e) {
-            log.error("Razorpay order creation failed: {}", e.getMessage());
-            throw new PaymentProcessingException(e.getMessage());
-        } catch (Exception e) {
-            log.error("Unexpected error during booking", e);
-            throw new BookingProcessingException("An error occurred while processing your booking. Please try again.");
-        }
-    }
 
     @Transactional
     public BookingGroupResponseDTO bookRoomGroup(CreateBookingGroupRequest request, String uid, Long hotelId) {

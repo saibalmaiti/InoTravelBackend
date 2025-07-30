@@ -1,7 +1,6 @@
 package com.inohub.travel.hotelservice.repo;
 
 import com.inohub.travel.common.enums.LedgerStatus;
-import com.inohub.travel.hotelservice.entity.RoomBookingLedger;
 import com.inohub.travel.hotelservice.entity.RoomBookingLedgerV2;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,12 +15,6 @@ import java.util.List;
 @Repository
 public interface RoomBookingLedgeV2rRepo extends JpaRepository<RoomBookingLedgerV2, Long> {
 
-    @Query("SELECT rl FROM RoomBookingLedgerV2 rl WHERE rl.room.id = :roomId AND rl.bookingDate BETWEEN :checkIn AND :checkOut")
-    List<RoomBookingLedger> findLedgersForRoomAndDateRange(
-            @Param("roomId") Long roomId,
-            @Param("checkIn") LocalDate checkIn,
-            @Param("checkOut") LocalDate checkOut
-    );
 
     @Query("SELECT COALESCE(SUM(rl.bookedCount), 0) FROM RoomBookingLedgerV2 rl " +
             "WHERE rl.room.id = :roomId AND rl.bookingDate = :date AND rl.status IN :statuses")

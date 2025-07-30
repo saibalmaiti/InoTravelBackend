@@ -21,13 +21,6 @@ import java.util.Map;
 public class PrivateHotelController {
     private final PrivateRoomBookingService privateRoomBookingService;
 
-    @Deprecated(forRemoval = true)
-    @PostMapping("/{hotelId}/book-room")
-    public ResponseEntity<BookingResponseDTO> bookRoom(@PathVariable long hotelId, @Valid @RequestBody CreateBookingRequest request) {
-        String uid = getTokenUid();
-        return ResponseEntity.ok(privateRoomBookingService.bookRoom(request, uid, hotelId));
-    }
-
     @PostMapping("/{hotelId}/book-rooms")
     public ResponseEntity<BookingGroupResponseDTO> bookRooms(@PathVariable long hotelId, @Valid @RequestBody CreateBookingGroupRequest request) {
         String uid = getTokenUid();

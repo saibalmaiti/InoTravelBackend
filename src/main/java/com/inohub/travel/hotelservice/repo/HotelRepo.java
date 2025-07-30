@@ -27,7 +27,7 @@ public interface HotelRepo extends JpaRepository<Hotel, Long>{
               AND (:reqRoomCount <= (
                     r.totalRooms - COALESCE((
                         SELECT SUM(rl.bookedCount)
-                        FROM RoomBookingLedger rl
+                        FROM RoomBookingLedgerV2 rl
                         WHERE rl.room.id = r.id
                           AND rl.bookingDate BETWEEN :checkIn AND :checkOut
                           AND rl.status IN ('PENDING', 'CONFIRMED')
