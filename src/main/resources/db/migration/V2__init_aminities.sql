@@ -1,9 +1,3 @@
--- Create amenity table
-CREATE TABLE IF NOT EXISTS amenity (
-                         id BIGSERIAL PRIMARY KEY,
-                         name VARCHAR(100) NOT NULL UNIQUE,
-                         image_url TEXT
-);
 
 -- Insert fixed amenities with empty image_url
 INSERT INTO amenity (name, image_url) VALUES

@@ -15,7 +15,8 @@ import java.io.IOException;
 public class TravelBookingBackendApplication {
     @Value("${firebase.project.id}")
     private String firebaseProjectId;
-    @Value(("${firebase.storage.bucket}"))
+
+    @Value("${firebase.storage.bucket}")
     private String firebaseStorageBucket;
 
     public static void main(String[] args) {

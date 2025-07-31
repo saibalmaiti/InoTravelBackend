@@ -1,9 +1,3 @@
--- Create hotel_tag table
-CREATE TABLE IF NOT EXISTS hotel_tag (
-    id BIGSERIAL PRIMARY KEY,
-    name VARCHAR(100) NOT NULL UNIQUE
-);
-
 -- Insert fixed hotel tags
 INSERT INTO hotel_tag (name) VALUES
 ('Backpackers'),
