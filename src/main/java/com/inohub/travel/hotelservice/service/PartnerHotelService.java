@@ -129,6 +129,7 @@ public class PartnerHotelService {
                 newLoc.setDistrict(loc.getDistrict());
                 newLoc.setCity(loc.getCity());
                 newLoc.setPincode(loc.getPincode());
+                newLoc.setArea(loc.getArea());
                 return locationRepo.save(newLoc);
             });
             hotel.setLocation(location);
