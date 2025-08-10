@@ -45,7 +45,9 @@ public interface RoomBookingLedgeV2rRepo extends JpaRepository<RoomBookingLedger
             ON CONFLICT (room_id, booking_date, status)
             DO UPDATE SET 
                 booked_count = room_booking_ledger_v2.booked_count + EXCLUDED.booked_count,
+                booking_id = :bookingId,
                 updated_at = now()
+                    
             """, nativeQuery = true)
     void upsertLedger(
             @Param("roomId") Long roomId,

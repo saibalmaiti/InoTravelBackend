@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
@@ -14,5 +15,5 @@ public class BookingGroupResponseDTO {
     private String razorpayOrderId; // optional: once created
     private double totalAmount;
     private String status; // e.g., PENDING, CONFIRMED, etc.
-    private List<Long> roomBookings;
+    private LocalDateTime createdAt;
 }

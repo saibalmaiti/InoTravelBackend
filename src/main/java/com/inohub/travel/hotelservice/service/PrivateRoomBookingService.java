@@ -165,7 +165,7 @@ public class PrivateRoomBookingService {
             bookingGroupResponseDTO.setStatus(savedGroup.getStatus().name());
             bookingGroupResponseDTO.setTotalAmount(savedGroup.getTotalPrice());
             bookingGroupResponseDTO.setRazorpayOrderId(savedGroup.getRazorpayOrderId());
-            bookingGroupResponseDTO.setRoomBookings(roomIds.stream().toList());
+            bookingGroupResponseDTO.setCreatedAt(savedGroup.getCreatedAt());
             return bookingGroupResponseDTO;
         } catch (ResourceNotFoundException | RoomUnavailableException | InvalidRequestException e) {
             log.error("Booking failed: {}", e.getMessage());
@@ -173,10 +173,12 @@ public class PrivateRoomBookingService {
         } catch (DataIntegrityViolationException e) {
             log.error("Ledger constraint violation or duplicate insert: {}", e.getMessage(), e);
             throw new RoomUnavailableException("Selected rooms are no longer available. Please try again.");
-        } catch (RazorpayException e) {
+        }
+        catch (RazorpayException e) {
             log.error("Razorpay order creation failed: {}", e.getMessage());
             throw new PaymentProcessingException(e.getMessage());
-        } catch (Exception e) {
+        }
+            catch (Exception e) {
             log.error("Unexpected error during booking", e);
             throw new BookingProcessingException("An error occurred while processing your booking. Please try again.");
         }
@@ -216,7 +218,7 @@ public class PrivateRoomBookingService {
                 throw new InvalidRequestException("Payment signature is invalid. Possible fraud attempt.");
             }
 
-            return confirmBookingGroupPayment(bookingGroup, request.getRazorpayPaymentId(), "CLIENT");
+            return confirmBookingGroupPayment(bookingGroup, request.getRazorpayPaymentId(), "CLIENT", BookingStatus.AWAITING_ADMIN_CAPTURE);
 
         } catch (ResourceNotFoundException | UnAuthorizedAccessException | InvalidRequestException e) {
             log.error("Payment confirmation failed: {}", e.getMessage());
@@ -233,50 +235,68 @@ public class PrivateRoomBookingService {
     }
 
     @Transactional
-    public void confirmHotelPaymentFromWebhook(String razorpayOrderId, String razorpayPaymentId) {
+    public void confirmHotelPaymentFromWebhook(String razorpayOrderId, String razorpayPaymentId, BookingStatus bookingStatus) {
         try {
             BookingGroup bookingGroup = bookingGroupRepo
                     .findByRazorpayOrderId(razorpayOrderId)
                     .orElseThrow(() -> new ResourceNotFoundException("Booking group not found"));
 
-            if (bookingGroup.getStatus() == BookingStatus.CONFIRMED) {
+            if (bookingGroup.getStatus() != BookingStatus.PENDING && bookingGroup.getStatus() != BookingStatus.AWAITING_ADMIN_CAPTURE) {
                 log.info("Booking group already confirmed, skipping webhook.");
                 return;
             }
 
-            confirmBookingGroupPayment(bookingGroup, razorpayPaymentId, "WEBHOOK");
+            confirmBookingGroupPayment(bookingGroup, razorpayPaymentId, "WEBHOOK", bookingStatus);
         } catch (Exception e) {
             log.error("Error during webhook payment confirmation for order {}: {}", razorpayOrderId, e.getMessage());
             throw new BookingProcessingException("Webhook processing failed. Manual reconciliation may be needed.");
         }
     }
 
-    private LocalDateTime confirmBookingGroupPayment(BookingGroup bookingGroup, String razorpayPaymentId, String source) {
-        // 4. Update booking group and room booking status
-        LocalDateTime paidAt = LocalDateTime.now();
-        bookingGroup.setStatus(BookingStatus.CONFIRMED);
-        bookingGroup.setPaidAt(paidAt);
-        bookingGroup.setRazorpayPaymentId(razorpayPaymentId);
-        bookingGroup.getRoomBookings().forEach(rb -> rb.setStatus(BookingStatus.CONFIRMED));
-        List<RoomBookingV2> roomBookingList = bookingGroup.getRoomBookings();
-        log.info("Confirmed booking group {} with {} room bookings", bookingGroup.getBookingGroupCode(), roomBookingList.size());
-
-        //5. Update booking ledger
-        for (RoomBookingV2 roomBooking : roomBookingList) {
-            List<LocalDate> dates = roomBooking.getCheckIn().datesUntil(roomBooking.getCheckOut()).toList();
-            for (LocalDate date : dates) {
-                //reduce for pending status
-                roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, -roomBooking.getNumberOfRooms(), LedgerStatus.PENDING.name());
-                //increase for confirm status
-                roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, roomBooking.getNumberOfRooms(), LedgerStatus.CONFIRMED.name());
+    private LocalDateTime confirmBookingGroupPayment(BookingGroup bookingGroup, String razorpayPaymentId, String source, BookingStatus bookingStatus) {
+        //4. Update booking ledger, booking-group, room-bookings  only when confirmed by the admin and-or payment captured
+        if(BookingStatus.CONFIRMED.equals(bookingStatus)) {
+            bookingGroup.setStatus(bookingStatus);
+            bookingGroup.getRoomBookings().forEach(rb -> rb.setStatus(bookingStatus));
+            List<RoomBookingV2> roomBookingList = bookingGroup.getRoomBookings();
+            for (RoomBookingV2 roomBooking : roomBookingList) {
+                List<LocalDate> dates = roomBooking.getCheckIn().datesUntil(roomBooking.getCheckOut()).toList();
+                for (LocalDate date : dates) {
+                    //reduce for pending status
+                    roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, -roomBooking.getNumberOfRooms(), LedgerStatus.PAYMENT_AUTHORIZED.name());
+                    //increase for confirm status
+                    roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, roomBooking.getNumberOfRooms(), LedgerStatus.CONFIRMED.name());
+                }
             }
+            bookingGroupRepo.save(bookingGroup);
+            log.info("Confirmed booking from {} for group {} with {} rooms", source, bookingGroup.getBookingGroupCode(), bookingGroup.getRoomBookings().size());
+            return bookingGroup.getPaidAt();
+        } else {
+            // 5. Update booking group and room booking status
+            LocalDateTime paidAt = LocalDateTime.now();
+            bookingGroup.setStatus(bookingStatus);
+            bookingGroup.setPaidAt(paidAt);
+            bookingGroup.setRazorpayPaymentId(razorpayPaymentId);
+            bookingGroup.getRoomBookings().forEach(rb -> rb.setStatus(bookingStatus));
+            List<RoomBookingV2> roomBookingList = bookingGroup.getRoomBookings();
+            log.info("Awaiting admin confirmation booking group {} with {} room bookings", bookingGroup.getBookingGroupCode(), roomBookingList.size());
+            for (RoomBookingV2 roomBooking : roomBookingList) {
+                List<LocalDate> dates = roomBooking.getCheckIn().datesUntil(roomBooking.getCheckOut()).toList();
+                for (LocalDate date : dates) {
+                    //reduce for pending status
+                    roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, -roomBooking.getNumberOfRooms(), LedgerStatus.PENDING.name());
+                    //increase for confirm status
+                    roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, roomBooking.getNumberOfRooms(), LedgerStatus.PAYMENT_AUTHORIZED.name());
+                }
+            }
+
+            bookingGroupRepo.save(bookingGroup);
+            Hotel hotel = bookingGroup.getHotel();
+            User partnerUser = hotel.getPartner().getUser();
+            sendBookingConfirmationNotification(bookingGroup, hotel, partnerUser);
+            log.info("Awaiting admin confirmation booking from {} for group {} with {} rooms", source, bookingGroup.getBookingGroupCode(), bookingGroup.getRoomBookings().size());
+            return paidAt;
         }
-        bookingGroupRepo.save(bookingGroup);
-        Hotel hotel = bookingGroup.getHotel();
-        User partnerUser = hotel.getPartner().getUser();
-        sendBookingConfirmationNotification(bookingGroup, hotel, partnerUser);
-        log.info("Confirmed booking from {} for group {} with {} rooms", source, bookingGroup.getBookingGroupCode(), bookingGroup.getRoomBookings().size());
-        return paidAt;
     }
     private void sendBookingConfirmationNotification(BookingGroup bookingGroup, Hotel hotel, User partnerUser) {
         User customerUser = userRepo.findById(bookingGroup.getUserId()).orElse(null);

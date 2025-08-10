@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 public class BookingTimeoutCleanupScheduler {
 
     private final SchedulerService schedulerService;
-    private final BookingGroupRepo bookingGroupRepo;
 
     @Scheduled(fixedDelayString = "${booking.cleanup.interval:600000}")
     public void cleanup() {
