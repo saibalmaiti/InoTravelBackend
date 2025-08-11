@@ -28,6 +28,7 @@ public interface HotelMapper {
     @Mapping(target = "nearbyAttractions", ignore = true) // handled manually
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "phone", source = "phoneNumber")
     Hotel toHotelEntity(CreateHotelRequest request);
 
     @Mapping(target = "id", ignore = true)
@@ -42,8 +43,10 @@ public interface HotelMapper {
     @Mapping(source = "mediaList", target = "videoUrl", qualifiedByName = "mapVideo")
     @Mapping(source = "tags", target = "tags", qualifiedByName = "mapTags")
     @Mapping(source = "amenities", target = "amenities")
+    @Mapping(source = "phone", target = "phoneNumber")
     HotelResponseDTO toHotelResponseDTO(Hotel hotel);
 
+    @Mapping(target = "phoneNumber", ignore = true)
     @Mapping(source = "mediaList", target = "imageUrls", qualifiedByName = "mapImages")
     @Mapping(source = "mediaList", target = "videoUrl", qualifiedByName = "mapVideo")
     @Mapping(source = "tags", target = "tags", qualifiedByName = "mapTags")

@@ -1,0 +1,1 @@
+ALTER TABLE hotels ADD COLUMN phone VARCHAR(255);

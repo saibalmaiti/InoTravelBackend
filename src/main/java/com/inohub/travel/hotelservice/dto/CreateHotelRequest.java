@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 import java.util.List;
@@ -14,6 +15,8 @@ public class CreateHotelRequest {
     private String name;
     @NotBlank(message = "Hotel about can't be blank")
     private String about;
+    @Pattern(regexp = "^$|^[0-9]{10}$", message = "Phone number must be exactly 10 digits")
+    private String phoneNumber;
     @NotBlank(message = "Hotel address can't be blank")
     private String address;
     @NotNull(message = "Location can' be null")

@@ -94,4 +94,6 @@ public interface BookingGroupRepo extends JpaRepository<BookingGroup, Long> {
     @Query("SELECT DISTINCT bg FROM BookingGroup bg JOIN bg.roomBookings rb WHERE rb.checkIn = :checkInDate AND bg.status='CONFIRMED'")
     List<BookingGroup> findConfirmedByCheckInDate(@Param("checkInDate") LocalDate checkInDate);
 
+    Long countBookingGroupByStatus(BookingStatus status);
+
 }

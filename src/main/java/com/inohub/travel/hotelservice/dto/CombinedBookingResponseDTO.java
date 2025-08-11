@@ -15,6 +15,8 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class CombinedBookingResponseDTO {
     private String hotelName;
+    private String hotelContact;
+    private String hotelAddress;
     private String bookingGroupCode;
     private BookingStatus status;
     private double totalPrice;

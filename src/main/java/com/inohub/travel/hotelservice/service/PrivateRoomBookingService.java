@@ -292,7 +292,9 @@ public class PrivateRoomBookingService {
 
             bookingGroupRepo.save(bookingGroup);
             Hotel hotel = bookingGroup.getHotel();
-            User partnerUser = hotel.getPartner().getUser();
+            User partnerUser = null;
+            if(hotel.getPhone() == null)
+                partnerUser = hotel.getPartner().getUser();
             sendBookingConfirmationNotification(bookingGroup, hotel, partnerUser);
             log.info("Awaiting admin confirmation booking from {} for group {} with {} rooms", source, bookingGroup.getBookingGroupCode(), bookingGroup.getRoomBookings().size());
             return paidAt;
@@ -305,7 +307,7 @@ public class PrivateRoomBookingService {
         bookingConfirmationEmailDTO.setBookingGroupCode(bookingGroup.getBookingGroupCode());
         bookingConfirmationEmailDTO.setHotelName(hotel.getName());
         bookingConfirmationEmailDTO.setHotelAddress(hotel.getAddress());
-        bookingConfirmationEmailDTO.setContact(partnerUser.getPhoneNumber());
+        bookingConfirmationEmailDTO.setContact(hotel.getPhone() == null ? partnerUser.getPhoneNumber() : hotel.getPhone());
         bookingConfirmationEmailDTO.setCheckInDate(bookingGroup.getRoomBookings().get(0).getCheckIn());
         bookingConfirmationEmailDTO.setCheckOutDate(bookingGroup.getRoomBookings().get(0).getCheckOut());
         bookingConfirmationEmailDTO.setNumberOfGuests(bookingGroup.getRoomBookings().get(0).getNumberOfGuests());
