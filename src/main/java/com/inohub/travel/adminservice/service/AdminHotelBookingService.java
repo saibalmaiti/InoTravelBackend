@@ -64,7 +64,7 @@ public class AdminHotelBookingService {
             BookingGroup bookingGroup = bookingGroupRepo.findById(bookingId)
                     .orElseThrow(() -> new ResourceNotFoundException("Booking group not found"));
             if (!BookingStatus.AWAITING_ADMIN_CONFIRMATION.equals(bookingGroup.getStatus()))
-                throw new BookingAlreadyConfirmed("This booking has already been confirmed and payment captured by another admin");
+                throw new BookingAlreadyConfirmed("This booking has already been confirmed by another admin");
             List<HotelBookingPayment> bookingPayments = bookingGroup.getPayments();
             double dueAmount = bookingGroup.getTotalPrice() - bookingPayments.stream().mapToDouble(HotelBookingPayment::getAmount).sum();
             Order razorpayOrder = razorpayUtil.createOrder((int) (dueAmount * 100), "INR", bookingGroup.getBookingGroupCode(), "HOTEL", PaymentType.FINAL);

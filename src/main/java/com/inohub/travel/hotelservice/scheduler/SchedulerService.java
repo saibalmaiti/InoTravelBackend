@@ -84,7 +84,7 @@ public class SchedulerService {
             }
         }
         //delete all zero count entries
-        long recordDeleteCount = roomBookingLedgeV2rRepo.deleteAllZeroBookedCountEntries();
+        int recordDeleteCount = roomBookingLedgeV2rRepo.deleteAllZeroBookedCountEntries();
         log.info("Deleted {} ledger entries with zero count", recordDeleteCount);
     }
 
@@ -109,5 +109,10 @@ public class SchedulerService {
             notificationPublisher.publishNotification(notificationDTO);
         }
         return bookingGroups.size();
+    }
+
+    public int payemntSchedular() {
+
+        return 0;
     }
 }

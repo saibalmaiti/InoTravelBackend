@@ -36,7 +36,8 @@ public class NotificationSubscriber {
     @Value("${pubsub.subscription.name}")
     private String subscriptionName;
 
-    @Value("${client_app_base_url}")
+
+    @Value("${client.app.baseurl}")
     private String clientAppBaseUrl;
 
     @PostConstruct
@@ -102,8 +103,8 @@ public class NotificationSubscriber {
                 subject = "Your Booking is Confirmed – Complete Payment Within 48 Hours";
                 thymeleafContext.setVariable("query", hotelBookingPaymentRequestDTO);
                 thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
-                thymeleafContext.setVariable("paymentLink", clientAppBaseUrl + "/pay-bookings?orderId=" + hotelBookingPaymentRequestDTO.getRazorPayOrderId() + " &bookingCode=" + hotelBookingPaymentRequestDTO.getBookingGroupCode());
-                body = templateEngine.process("hotel-booking-request-confirmation", thymeleafContext);
+                thymeleafContext.setVariable("paymentLink", clientAppBaseUrl + "/pay-bookings?orderId=" + hotelBookingPaymentRequestDTO.getRazorPayOrderId() + "&bookingCode=" + hotelBookingPaymentRequestDTO.getBookingGroupCode());
+                body = templateEngine.process("hotel-final-payment-request", thymeleafContext);
                 break;
             case HOTEL_BOOKING_CONFIRMED:
                 BookingConfirmationEmailDTO bookingConfirmationEmailDTO = objectMapper.convertValue(notificationDTO.getPayload(), BookingConfirmationEmailDTO.class);
