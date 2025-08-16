@@ -217,10 +217,10 @@ public class PrivateRoomBookingService {
                     .orElseThrow(() -> new ResourceNotFoundException("Payment Record not found with the order id"));
 
             BookingGroup bookingGroup = hotelBookingPayment.getBookingGroup();
-            // 2. Ownership check
-            if (!bookingGroup.getUserId().equals(uid)) {
-                throw new UnAuthorizedAccessException("Order does not belong to the user");
-            }
+            // 2. Ownership check not req
+//            if (!bookingGroup.getUserId().equals(uid)) {
+//                throw new UnAuthorizedAccessException("Order does not belong to the user");
+//            }
             // 3. Check if already confirmed by webhook
             if (bookingGroup.getStatus() != BookingStatus.PENDING && bookingGroup.getStatus() != BookingStatus.AWAITING_CUSTOMER_PAYMENT) {
                 log.info("Booking group already confirmed by webhook");
