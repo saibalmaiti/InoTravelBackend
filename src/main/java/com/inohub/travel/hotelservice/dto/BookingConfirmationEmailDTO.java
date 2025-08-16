@@ -18,4 +18,5 @@ public class BookingConfirmationEmailDTO {
     private LocalDate checkOutDate;
     private int numberOfGuests;
     private double totalPrice;
+    private double paidPrice;
 }

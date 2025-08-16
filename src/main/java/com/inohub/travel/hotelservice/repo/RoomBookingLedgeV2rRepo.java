@@ -80,7 +80,7 @@ public interface RoomBookingLedgeV2rRepo extends JpaRepository<RoomBookingLedger
                 DELETE FROM RoomBookingLedgerV2 rbl
                 WHERE rbl.bookedCount = 0
             """)
-    void deleteAllZeroBookedCountEntries();
+    long deleteAllZeroBookedCountEntries();
 
 
 }

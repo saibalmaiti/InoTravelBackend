@@ -6,6 +6,7 @@ import com.inohub.travel.common.exception.ResourceNotFoundException;
 import com.inohub.travel.common.exception.UnAuthorizedAccessException;
 import com.inohub.travel.hotelanalytics.dto.*;
 import com.inohub.travel.hotelservice.entity.*;
+import com.inohub.travel.hotelservice.mapper.BookingMapper;
 import com.inohub.travel.hotelservice.repo.BookingGroupRepo;
 import com.inohub.travel.hotelservice.repo.HotelRefundRepo;
 import com.inohub.travel.hotelservice.repo.HotelRepo;
@@ -33,6 +34,7 @@ public class HotelAnalyticsService {
     private final RoomBookingV2Repo roomBookingV2Repo;
     private final HotelRefundRepo hotelRefundRepo;
     private final UserRepo userRepo;
+    private final BookingMapper bookingMapper;
 
     public void validateUser(Long hotelId, String uid) {
         //basic validation
@@ -215,7 +217,8 @@ public class HotelAnalyticsService {
             throw new UnAuthorizedAccessException("This booking is not under any of your hotel");
         List<RoomBookingV2> roomBookingV2List = bookingGroup.getRoomBookings();
         User user = userRepo.findById(bookingGroup.getUserId()).orElse(null);
-        HotelRefund hotelRefund = hotelRefundRepo.findByBookingGroupCode(bookingCode).orElse(null);
+        List<HotelRefund> hotelRefunds = hotelRefundRepo.findAllByBookingGroupCode(bookingCode);
+        List<HotelBookingPayment> hotelBookingPayments = bookingGroup.getPayments();
 
         BookingGroupDetailsDto bookingGroupDetailsDto = new BookingGroupDetailsDto();
         bookingGroupDetailsDto.setBookingGroupCode(bookingGroup.getBookingGroupCode());
@@ -226,7 +229,7 @@ public class HotelAnalyticsService {
         bookingGroupDetailsDto.setCheckinDate(roomBookingV2List.get(0).getCheckIn());
         bookingGroupDetailsDto.setCheckoutDate(roomBookingV2List.get(0).getCheckOut());
         bookingGroupDetailsDto.setNumberOfGuests(roomBookingV2List.get(0).getNumberOfGuests());
-        bookingGroupDetailsDto.setPaymentId(bookingGroup.getRazorpayPaymentId());
+        bookingGroupDetailsDto.setPaymentsList(hotelBookingPayments.stream().map(bookingMapper::toHotelBookingPaymentDTO).toList());
         Map<String, Integer> roomType = roomBookingV2List.stream().collect(Collectors.toMap((roomBooking)->roomBooking.getRoom().getName(), RoomBookingV2::getNumberOfRooms));
         bookingGroupDetailsDto.setRoomTypes(roomType);
         if(user!=null) {
@@ -234,11 +237,7 @@ public class HotelAnalyticsService {
             bookingGroupDetailsDto.setCustomerPhone(user.getPhoneNumber());
             bookingGroupDetailsDto.setCustomerEmail(user.getEmail());
         }
-        if(hotelRefund!=null) {
-            bookingGroupDetailsDto.setRefundAmount(hotelRefund.getRefundAmount());
-            bookingGroupDetailsDto.setRefundStatus(hotelRefund.getStatus());
-            bookingGroupDetailsDto.setRefundId(hotelRefund.getRazorpayRefundId());
-        }
+        bookingGroupDetailsDto.setHotelRefundList(hotelRefunds);
         return bookingGroupDetailsDto;
     }
 }

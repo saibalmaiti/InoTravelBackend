@@ -73,7 +73,7 @@ public class RazorpayService {
             log.info("Processing payment event: {}", payload);
             JsonNode root = objectMapper.readTree(payload);
             String event = root.get("event").asText();
-            if (!"payment.captured".equals(event) && !"payment.authorized".equals(event)) {
+            if (!"payment.captured".equals(event)) {
                 return;
             }
             JsonNode payment = root.at("/payload/payment/entity");
@@ -90,10 +90,7 @@ public class RazorpayService {
             switch (bookingType) {
                 case "HOTEL":
                     log.info("Hotel booking confirmed via webhook for order: {}", razorpayOrderId);
-                    if("payment.captured".equals(event))
-                        privateRoomBookingService.confirmHotelPaymentFromWebhook(razorpayOrderId, razorpayPaymentId, BookingStatus.CONFIRMED);
-                    else
-                        privateRoomBookingService.confirmHotelPaymentFromWebhook(razorpayOrderId, razorpayPaymentId, BookingStatus.AWAITING_ADMIN_CAPTURE);
+                    privateRoomBookingService.confirmHotelPaymentFromWebhook(razorpayOrderId, razorpayPaymentId);
                     break;
                 case "CAR":
                     log.info("Car booking webhook handling not yet implemented");

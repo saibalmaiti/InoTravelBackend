@@ -14,12 +14,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface BookingGroupRepo extends JpaRepository<BookingGroup, Long> {
-    Optional<BookingGroup> findByRazorpayOrderId(String razorpayOrderId);
 
     @Query("""
                 SELECT bg FROM BookingGroup bg
-                WHERE bg.status = 'PENDING'
-                AND bg.createdAt < :cutoffTime
+                WHERE bg.status IN ('PENDING', 'AWAITING_CUSTOMER_PAYMENT')
+                AND bg.expiryAt <= :cutoffTime
             """)
     List<BookingGroup> findStalePendingBookings(@Param("cutoffTime") LocalDateTime cutoffTime);
 
@@ -95,5 +94,7 @@ public interface BookingGroupRepo extends JpaRepository<BookingGroup, Long> {
     List<BookingGroup> findConfirmedByCheckInDate(@Param("checkInDate") LocalDate checkInDate);
 
     Long countBookingGroupByStatus(BookingStatus status);
+
+    List<BookingGroup> findBookingGroupByStatus(BookingStatus status);
 
 }

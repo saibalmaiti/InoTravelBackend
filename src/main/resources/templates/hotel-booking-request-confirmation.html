@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Hotel Booking Request Received</title>
+    <style>
+        .im { color: #000000 !important; }
+    </style>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f4f4;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+    <tr>
+        <td>
+            <table align="center" width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+
+                <!-- Header -->
+                <tr>
+                    <td style="background-color: #2d8b5f; padding: 20px; color: #ffffff; text-align: center;">
+                        <h2 style="margin: 0;">Hotel Booking Request Received</h2>
+                    </td>
+                </tr>
+
+                <!-- Body -->
+                <tr>
+                    <td style="padding: 30px;">
+                        <p style="font-size: 16px;">Hello <strong class="im">[[${name}]]</strong>,</p>
+
+                        <p style="font-size: 15px; color: #333;">
+                            We have received your hotel booking request with <strong>Ino Travels</strong>.
+                            Your request is now being processed, and our team will send you a confirmation along with the payment link within <strong>24 hours</strong> via both email and SMS.
+                        </p>
+
+                        <p style="font-size: 15px; color: #333;">
+                            You have already paid an initial amount to secure this request. Once you receive the confirmation, you will have <strong>48 hours</strong> to pay the remaining balance to complete your booking.
+                        </p>
+
+                        <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Booking ID:</td>
+                                <td style="padding: 10px;">[[${query.bookingGroupCode}]]</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Hotel Name:</td>
+                                <td style="padding: 10px;">[[${query.hotelName}]]</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Location:</td>
+                                <td style="padding: 10px;">[[${query.hotelAddress}]]</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Check-In:</td>
+                                <td style="padding: 10px;">[[${query.checkInDate}]]</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Check-Out:</td>
+                                <td style="padding: 10px;">[[${query.checkOutDate}]]</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Guests:</td>
+                                <td style="padding: 10px;">[[${query.numberOfGuests}]]</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Amount Paid:</td>
+                                <td style="padding: 10px;"><strong>₹[[${query.paidPrice}]]</strong></td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Total Price:</td>
+                                <td style="padding: 10px;"><strong>₹[[${query.totalPrice}]]</strong></td>
+                            </tr>
+                        </table>
+
+                        <h4 style="margin-top: 25px; color: #2d8b5f;">Important Information</h4>
+                        <ul style="font-size: 14px; color: #555; padding-left: 20px;">
+                            <li>If you do not pay the remaining balance within 48 hours after confirmation, the booking will be cancelled and the initial amount will not be refunded.</li>
+                            <li>If you choose to cancel within 48 hours after confirmation, you will receive a full refund of the amount paid.</li>
+                            <li>If your booking cannot be confirmed by us within the next 24 hours, you will also receive a full refund of the amount paid.</li>
+                        </ul>
+
+                        <p style="font-size: 15px; margin-top: 20px; color: #333;">
+                            <strong>Why pay the initial amount now?</strong>
+                            By securing your booking request with this initial payment, you get a <strong>100% confirmed booking</strong> with no risk of overbooking, last-minute cancellations, or any hassle at the hotel.
+                        </p>
+
+                        <p style="font-size: 14px; color: #666; margin-top: 20px;">
+                            Thank you for choosing Ino Travels.<br/>
+                            <strong>Team Ino Travels</strong>
+                        </p>
+                    </td>
+                </tr>
+
+                <!-- Footer -->
+                <tr>
+                    <td style="background-color: #f0f0f0; padding: 15px; text-align: center; font-size: 12px; color: #999;">
+                        &copy; 2025 Ino Travels. All rights reserved.
+                    </td>
+                </tr>
+
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

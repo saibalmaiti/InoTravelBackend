@@ -14,6 +14,7 @@ public class BookingGroupResponseDTO {
     private String bookingGroupCode;
     private String razorpayOrderId; // optional: once created
     private double totalAmount;
+    private double initialAmount;
     private String status; // e.g., PENDING, CONFIRMED, etc.
     private LocalDateTime createdAt;
 }

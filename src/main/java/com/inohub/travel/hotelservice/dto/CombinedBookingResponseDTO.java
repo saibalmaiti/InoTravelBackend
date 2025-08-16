@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
@@ -22,8 +23,9 @@ public class CombinedBookingResponseDTO {
     private double totalPrice;
     private LocalDate checkIn;
     private LocalDate checkOut;
-    private LocalDate paidAt;
+    private LocalDateTime paidAt;
+    private LocalDateTime expiredAt;
     private int numberOfGuests;
-    private String razorpayPaymentId;
+    private List<HotelBookingPaymentDTO> payments;
     private List<RoomBookingResponseDTO> roomBookingsList;
 }

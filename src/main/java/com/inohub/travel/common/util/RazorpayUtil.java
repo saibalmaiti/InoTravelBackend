@@ -1,5 +1,6 @@
 package com.inohub.travel.common.util;
 
+import com.inohub.travel.common.enums.PaymentType;
 import com.razorpay.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,7 +17,7 @@ public class RazorpayUtil {
     @Value("${razorpay.secret}")
     private String secret;
 
-    public Order createOrder(int amount, String currency, String receipt, String bookingType) throws RazorpayException {
+    public Order createOrder(int amount, String currency, String receipt, String bookingType, PaymentType aFinal) throws RazorpayException {
         log.info("Creating a order of currency: {} and amount: {} for receipt: {}", currency, amount, receipt);
         JSONObject orderRequest = new JSONObject();
         orderRequest.put("amount", amount);
@@ -48,5 +49,12 @@ public class RazorpayUtil {
         refundRequest.put("notes", notes);
 
         return razorpayClient.payments.refund(paymentId, refundRequest);
+    }
+
+    public void capturePayment(String paymentId, int amount) throws RazorpayException {
+        JSONObject captureRequest = new JSONObject();
+        captureRequest.put("amount", amount); // amount in paise
+        captureRequest.put("currency", "INR");
+        razorpayClient.payments.capture(paymentId, captureRequest);
     }
 }

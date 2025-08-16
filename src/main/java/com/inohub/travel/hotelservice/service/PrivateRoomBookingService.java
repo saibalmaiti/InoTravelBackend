@@ -4,10 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.inohub.travel.common.dto.PaginatedResponse;
 import com.inohub.travel.common.dto.PaymentConfirmationRequest;
-import com.inohub.travel.common.enums.BookingStatus;
-import com.inohub.travel.common.enums.LedgerStatus;
-import com.inohub.travel.common.enums.NotificationEventType;
-import com.inohub.travel.common.enums.RefundStatus;
+import com.inohub.travel.common.enums.*;
 import com.inohub.travel.common.exception.*;
 import com.inohub.travel.common.util.RazorpayUtil;
 import com.inohub.travel.hotelservice.dto.*;
@@ -25,6 +22,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -39,7 +37,10 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Function;
+import java.util.stream.Collector;
 import java.util.stream.Collectors;
+
+import static com.inohub.travel.common.constants.AppConstants.*;
 
 @Slf4j
 @Service
@@ -52,6 +53,7 @@ public class PrivateRoomBookingService {
     private final RoomBookingLedgeV2rRepo roomBookingLedgeV2rRepo;
     private final BookingCancellationLogRepo bookingCancellationLogRepo;
     private final HotelRefundRepo hotelRefundRepo;
+    private final HotelBookingPaymentRepo hotelBookingPaymentRepo;
     private final BookingMapper bookingMapper;
     private final RazorpayUtil razorpayUtil;
     private final UserRepo userRepo;
@@ -90,7 +92,7 @@ public class PrivateRoomBookingService {
             }
 
             //4. Preload booked count in bulk
-            List<Object[]> bookedData = roomBookingLedgeV2rRepo.getBookedCountsGroupedByRoomAndDate(new ArrayList<>(roomIds), dates, List.of(LedgerStatus.PENDING, LedgerStatus.CONFIRMED));
+            List<Object[]> bookedData = roomBookingLedgeV2rRepo.getBookedCountsGroupedByRoomAndDate(new ArrayList<>(roomIds), dates, List.of(LedgerStatus.PENDING, LedgerStatus.CONFIRMED, LedgerStatus.PAYMENT_AUTHORIZED));
             Map<String, Integer> roomDateCountMap = new HashMap<>();
             for (Object[] row : bookedData) {
                 Long roomId = (Long) row[0];
@@ -120,7 +122,9 @@ public class PrivateRoomBookingService {
 
             //6. Razorpay order creation
             String bookingGroupCode = generateBookingGroupCode();
-            Order razorpayOrder = razorpayUtil.createOrder((int) (totalPrice * 100), "INR", bookingGroupCode, "HOTEL");
+            //create order of initial payment with max of 10% or 499.0
+            double initialPayment = Math.max((totalPrice * COMMISSION_PERCENTAGE), DEFAULT_INITIAL_HOTEL_PAYMENT);
+            Order razorpayOrder = razorpayUtil.createOrder((int) (initialPayment * 100), "INR", bookingGroupCode, "HOTEL", PaymentType.TOKEN);
 
             // 7. Create BookingGroup
             BookingGroup group = new BookingGroup();
@@ -128,9 +132,17 @@ public class PrivateRoomBookingService {
             group.setUserId(uid);
             group.setTotalPrice(totalPrice);
             group.setStatus(BookingStatus.PENDING);
-            group.setRazorpayOrderId(razorpayOrder.get("id"));
             group.setHotel(hotel);
+            // create token payment entry
+            HotelBookingPayment hotelBookingPayment = new HotelBookingPayment();
+            hotelBookingPayment.setAmount(initialPayment);
+            hotelBookingPayment.setPaymentType(PaymentType.TOKEN);
+            hotelBookingPayment.setRazorpayOrderId(razorpayOrder.get("id"));
+            hotelBookingPayment.setStatus(PaymentStatus.PENDING);
+            hotelBookingPayment.setBookingGroup(group);
+            group.setExpiryAt(LocalDateTime.now().plus(INTIAL_BOOKING_EXPIRY_DURATION));
             BookingGroup savedGroup = bookingGroupRepo.save(group);
+            hotelBookingPaymentRepo.save(hotelBookingPayment);
 
             // 8.Create RoomBookings
             List<RoomBookingV2> roomBookings = new ArrayList<>();
@@ -164,7 +176,8 @@ public class PrivateRoomBookingService {
             bookingGroupResponseDTO.setBookingGroupCode(savedGroup.getBookingGroupCode());
             bookingGroupResponseDTO.setStatus(savedGroup.getStatus().name());
             bookingGroupResponseDTO.setTotalAmount(savedGroup.getTotalPrice());
-            bookingGroupResponseDTO.setRazorpayOrderId(savedGroup.getRazorpayOrderId());
+            bookingGroupResponseDTO.setRazorpayOrderId(razorpayOrder.get("id"));
+            bookingGroupResponseDTO.setInitialAmount(initialPayment);
             bookingGroupResponseDTO.setCreatedAt(savedGroup.getCreatedAt());
             return bookingGroupResponseDTO;
         } catch (ResourceNotFoundException | RoomUnavailableException | InvalidRequestException e) {
@@ -200,25 +213,25 @@ public class PrivateRoomBookingService {
     public LocalDateTime confirmHotelPaymentFromClient(PaymentConfirmationRequest request, String uid) {
         try {
             // 1. Find BookingGroup by razorpayOrderId
-            BookingGroup bookingGroup = bookingGroupRepo.findByRazorpayOrderId(request.getRazorpayOrderId()).orElseThrow(() -> new ResourceNotFoundException("Booking group not found"));
+            HotelBookingPayment hotelBookingPayment = hotelBookingPaymentRepo.findByRazorpayOrderId(request.getRazorpayOrderId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Payment Record not found with the order id"));
 
+            BookingGroup bookingGroup = hotelBookingPayment.getBookingGroup();
             // 2. Ownership check
             if (!bookingGroup.getUserId().equals(uid)) {
                 throw new UnAuthorizedAccessException("Order does not belong to the user");
             }
-
-            // 3. Check if already confirmed by webhook(TOBE implemented)
-            if (bookingGroup.getStatus() != BookingStatus.PENDING) {
+            // 3. Check if already confirmed by webhook
+            if (bookingGroup.getStatus() != BookingStatus.PENDING && bookingGroup.getStatus() != BookingStatus.AWAITING_CUSTOMER_PAYMENT) {
                 log.info("Booking group already confirmed by webhook");
-                return bookingGroup.getPaidAt();
+                return hotelBookingPayment.getPaidAt();
             }
-
             boolean validSignature = razorpayUtil.validatePayment(request.getRazorpayOrderId(), request.getRazorpayPaymentId(), request.getRazorpaySignature());
             if (!validSignature) {
                 throw new InvalidRequestException("Payment signature is invalid. Possible fraud attempt.");
             }
 
-            return confirmBookingGroupPayment(bookingGroup, request.getRazorpayPaymentId(), "CLIENT", BookingStatus.AWAITING_ADMIN_CAPTURE);
+            return confirmBookingGroupPayment(bookingGroup, hotelBookingPayment, request.getRazorpayPaymentId(), "CLIENT");
 
         } catch (ResourceNotFoundException | UnAuthorizedAccessException | InvalidRequestException e) {
             log.error("Payment confirmation failed: {}", e.getMessage());
@@ -235,29 +248,60 @@ public class PrivateRoomBookingService {
     }
 
     @Transactional
-    public void confirmHotelPaymentFromWebhook(String razorpayOrderId, String razorpayPaymentId, BookingStatus bookingStatus) {
+    public void confirmHotelPaymentFromWebhook(String razorpayOrderId, String razorpayPaymentId) {
         try {
-            BookingGroup bookingGroup = bookingGroupRepo
-                    .findByRazorpayOrderId(razorpayOrderId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Booking group not found"));
+            HotelBookingPayment hotelBookingPayment = hotelBookingPaymentRepo.findByRazorpayOrderId(razorpayOrderId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Payment Record not found with the order id"));
 
-            if (bookingGroup.getStatus() != BookingStatus.PENDING && bookingGroup.getStatus() != BookingStatus.AWAITING_ADMIN_CAPTURE) {
-                log.info("Booking group already confirmed, skipping webhook.");
+            BookingGroup bookingGroup = hotelBookingPayment.getBookingGroup();
+
+            if (bookingGroup.getStatus() != BookingStatus.PENDING && bookingGroup.getStatus() != BookingStatus.AWAITING_CUSTOMER_PAYMENT) {
+                log.info("Booking group payment already confirmed, skipping webhook.");
                 return;
             }
 
-            confirmBookingGroupPayment(bookingGroup, razorpayPaymentId, "WEBHOOK", bookingStatus);
+            confirmBookingGroupPayment(bookingGroup, hotelBookingPayment, razorpayPaymentId, "WEBHOOK");
         } catch (Exception e) {
             log.error("Error during webhook payment confirmation for order {}: {}", razorpayOrderId, e.getMessage());
             throw new BookingProcessingException("Webhook processing failed. Manual reconciliation may be needed.");
         }
     }
 
-    private LocalDateTime confirmBookingGroupPayment(BookingGroup bookingGroup, String razorpayPaymentId, String source, BookingStatus bookingStatus) {
-        //4. Update booking ledger, booking-group, room-bookings  only when confirmed by the admin and-or payment captured
-        if(BookingStatus.CONFIRMED.equals(bookingStatus)) {
-            bookingGroup.setStatus(bookingStatus);
-            bookingGroup.getRoomBookings().forEach(rb -> rb.setStatus(bookingStatus));
+    private LocalDateTime confirmBookingGroupPayment(BookingGroup bookingGroup, HotelBookingPayment hotelBookingPayment, String razorpayPaymentId, String source) {
+        LocalDateTime paidAt = LocalDateTime.now();
+        Hotel hotel = bookingGroup.getHotel();
+        User partnerUser = null;
+        if(hotel.getPhone() == null)
+            partnerUser = hotel.getPartner().getUser();
+        //
+        if(BookingStatus.PENDING.equals(bookingGroup.getStatus()) && PaymentType.TOKEN.equals(hotelBookingPayment.getPaymentType())) {
+            bookingGroup.setStatus(BookingStatus.AWAITING_ADMIN_CONFIRMATION);
+            bookingGroup.getRoomBookings().forEach(rb -> rb.setStatus(BookingStatus.AWAITING_ADMIN_CONFIRMATION));
+            hotelBookingPayment.setRazorpayPaymentId(razorpayPaymentId);
+            hotelBookingPayment.setPaidAt(paidAt);
+            hotelBookingPayment.setStatus(PaymentStatus.SUCCESS);
+            List<RoomBookingV2> roomBookingList = bookingGroup.getRoomBookings();
+            for (RoomBookingV2 roomBooking : roomBookingList) {
+                List<LocalDate> dates = roomBooking.getCheckIn().datesUntil(roomBooking.getCheckOut()).toList();
+                for (LocalDate date : dates) {
+                    //reduce for pending status
+                    roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, -roomBooking.getNumberOfRooms(), LedgerStatus.PENDING.name());
+                    //increase for confirm status
+                    roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, roomBooking.getNumberOfRooms(), LedgerStatus.PAYMENT_AUTHORIZED.name());
+                }
+            }
+            hotelBookingPaymentRepo.save(hotelBookingPayment);
+            bookingGroupRepo.save(bookingGroup);
+            sendHotelBookingNotification(bookingGroup, hotel, partnerUser,NotificationEventType.HOTEL_BOOKING_TOKEN_PAID, hotelBookingPayment.getAmount());
+            log.info("Token payment confirmation for hotel booking from {} for group {} with {} rooms", source, bookingGroup.getBookingGroupCode(), bookingGroup.getRoomBookings().size());
+            return paidAt;
+        } else if(BookingStatus.AWAITING_CUSTOMER_PAYMENT.equals(bookingGroup.getStatus()) && PaymentType.FINAL.equals(hotelBookingPayment.getPaymentType())) {
+            //
+            bookingGroup.setStatus(BookingStatus.CONFIRMED);
+            bookingGroup.getRoomBookings().forEach(rb -> rb.setStatus(BookingStatus.CONFIRMED));
+            hotelBookingPayment.setRazorpayPaymentId(razorpayPaymentId);
+            hotelBookingPayment.setPaidAt(paidAt);
+            hotelBookingPayment.setStatus(PaymentStatus.SUCCESS);
             List<RoomBookingV2> roomBookingList = bookingGroup.getRoomBookings();
             for (RoomBookingV2 roomBooking : roomBookingList) {
                 List<LocalDate> dates = roomBooking.getCheckIn().datesUntil(roomBooking.getCheckOut()).toList();
@@ -268,39 +312,16 @@ public class PrivateRoomBookingService {
                     roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, roomBooking.getNumberOfRooms(), LedgerStatus.CONFIRMED.name());
                 }
             }
+            hotelBookingPaymentRepo.save(hotelBookingPayment);
             bookingGroupRepo.save(bookingGroup);
-            log.info("Confirmed booking from {} for group {} with {} rooms", source, bookingGroup.getBookingGroupCode(), bookingGroup.getRoomBookings().size());
-            return bookingGroup.getPaidAt();
-        } else {
-            // 5. Update booking group and room booking status
-            LocalDateTime paidAt = LocalDateTime.now();
-            bookingGroup.setStatus(bookingStatus);
-            bookingGroup.setPaidAt(paidAt);
-            bookingGroup.setRazorpayPaymentId(razorpayPaymentId);
-            bookingGroup.getRoomBookings().forEach(rb -> rb.setStatus(bookingStatus));
-            List<RoomBookingV2> roomBookingList = bookingGroup.getRoomBookings();
-            log.info("Awaiting admin confirmation booking group {} with {} room bookings", bookingGroup.getBookingGroupCode(), roomBookingList.size());
-            for (RoomBookingV2 roomBooking : roomBookingList) {
-                List<LocalDate> dates = roomBooking.getCheckIn().datesUntil(roomBooking.getCheckOut()).toList();
-                for (LocalDate date : dates) {
-                    //reduce for pending status
-                    roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, -roomBooking.getNumberOfRooms(), LedgerStatus.PENDING.name());
-                    //increase for confirm status
-                    roomBookingLedgeV2rRepo.upsertLedger(roomBooking.getRoom().getId(), roomBooking.getId(), date, roomBooking.getNumberOfRooms(), LedgerStatus.PAYMENT_AUTHORIZED.name());
-                }
-            }
-
-            bookingGroupRepo.save(bookingGroup);
-            Hotel hotel = bookingGroup.getHotel();
-            User partnerUser = null;
-            if(hotel.getPhone() == null)
-                partnerUser = hotel.getPartner().getUser();
-            sendBookingConfirmationNotification(bookingGroup, hotel, partnerUser);
-            log.info("Awaiting admin confirmation booking from {} for group {} with {} rooms", source, bookingGroup.getBookingGroupCode(), bookingGroup.getRoomBookings().size());
+            sendHotelBookingNotification(bookingGroup, hotel, partnerUser, NotificationEventType.HOTEL_BOOKING_CONFIRMED, hotelBookingPayment.getAmount());
+            log.info("Final payment confirmation for hotel booking from {} for group {} with {} rooms", source, bookingGroup.getBookingGroupCode(), bookingGroup.getRoomBookings().size());
             return paidAt;
         }
+        else
+            throw new IllegalStateException("Bookings are or payment types are not in supported status");
     }
-    private void sendBookingConfirmationNotification(BookingGroup bookingGroup, Hotel hotel, User partnerUser) {
+    private void sendHotelBookingNotification(BookingGroup bookingGroup, Hotel hotel, User partnerUser, NotificationEventType notificationEventType, Double paidPrice) {
         User customerUser = userRepo.findById(bookingGroup.getUserId()).orElse(null);
         NotificationDTO notificationDTO = new NotificationDTO();
         BookingConfirmationEmailDTO bookingConfirmationEmailDTO = new BookingConfirmationEmailDTO();
@@ -312,18 +333,19 @@ public class PrivateRoomBookingService {
         bookingConfirmationEmailDTO.setCheckOutDate(bookingGroup.getRoomBookings().get(0).getCheckOut());
         bookingConfirmationEmailDTO.setNumberOfGuests(bookingGroup.getRoomBookings().get(0).getNumberOfGuests());
         bookingConfirmationEmailDTO.setTotalPrice(bookingGroup.getTotalPrice());
+        bookingConfirmationEmailDTO.setPaidPrice(paidPrice);
         if (customerUser != null) {
             notificationDTO.setReceiverName(customerUser.getName());
             notificationDTO.setEmail(customerUser.getEmail());
             notificationDTO.setMobileNumber(customerUser.getPhoneNumber());
-            notificationDTO.setNotificationEventType(NotificationEventType.HOTEL_BOOKING_CONFIRMED);
+            notificationDTO.setNotificationEventType(notificationEventType);
             Map<String, Object> payloadMap = mapper.convertValue(bookingConfirmationEmailDTO, new TypeReference<>() {
             });
             notificationDTO.setPayload(payloadMap);
             notificationPublisher.publishNotification(notificationDTO);
         }
         else
-            log.error("Could not find customer details while sending hotel booking confirmation notification");
+            log.error("Could not find customer details while sending hotel booking/request confirmation notification");
     }
 
     public PaginatedResponse<CombinedBookingResponseDTO> getAllBookingsOfUser(String uid, int page, int size, BookingStatus status) {
@@ -354,37 +376,50 @@ public class PrivateRoomBookingService {
             if (!bookingGroup.getUserId().equals(uid))
                 throw new UnAuthorizedAccessException("This booking does not belong to the user");
             // Check if already cancelled
-            if (bookingGroup.getStatus() == BookingStatus.CANCELLED)
+            if (bookingGroup.getStatus() == BookingStatus.CANCELLED || bookingGroup.getStatus() == BookingStatus.REJECTED || bookingGroup.getStatus() == BookingStatus.EXPIRED)
                 throw new InvalidRequestException("This booking has already been cancelled");
             // Cancel only if confirmed
-            if (bookingGroup.getStatus() != BookingStatus.CONFIRMED)
-                throw new InvalidRequestException("Only confirmed rooms can be cancelled");
+            if (bookingGroup.getStatus() != BookingStatus.CONFIRMED && bookingGroup.getStatus() != BookingStatus.AWAITING_ADMIN_CONFIRMATION && bookingGroup.getStatus() != BookingStatus.AWAITING_CUSTOMER_PAYMENT)
+                throw new InvalidRequestException("Only paid rooms can be cancelled");
+            if (bookingGroup.getStatus() != BookingStatus.AWAITING_CUSTOMER_PAYMENT && LocalDateTime.now().isAfter(bookingGroup.getExpiryAt()))
+                throw new InvalidRequestException("You booking request has expired");
 
+            List<HotelBookingPayment> hotelBookingPayments = bookingGroup.getPayments();
             // Determine refund eligibility
             List<RoomBookingV2> bookings = bookingGroup.getRoomBookings();
             LocalDate earliestCheckIn = bookings.stream().sorted(Comparator.comparing(RoomBookingV2::getCheckIn)).findFirst().map(RoomBookingV2::getCheckIn).orElseThrow(() -> new BookingProcessingException("Invalid room bookings"));
-            /* Currently the refund policy is full refund if canceled on or before 10 days*/
-            boolean eligibleForRefund = LocalDate.now().isBefore(earliestCheckIn.minusDays(9));
-            double refundAmount = eligibleForRefund ? bookingGroup.getTotalPrice() : 0.0;
-
-            // Cancel each room booking and update ledger
             int totalBookedRooms = 0;
-            for (RoomBookingV2 booking : bookings) {
-                totalBookedRooms += booking.getNumberOfRooms();
-                booking.setStatus(BookingStatus.CANCELLED);
-                booking.setCancelledRooms(booking.getNumberOfRooms());
-                List<LocalDate> dates = booking.getCheckIn().datesUntil(booking.getCheckOut()).toList();
-                for (LocalDate date : dates) {
-                    // Remove from CONFIRMED
-                    roomBookingLedgeV2rRepo.upsertLedger(booking.getRoom().getId(), booking.getId(), date, -booking.getNumberOfRooms(), LedgerStatus.CONFIRMED.name());
-                    // Add to CANCELLED
-                    roomBookingLedgeV2rRepo.upsertLedger(booking.getRoom().getId(), booking.getId(), date, booking.getNumberOfRooms(), LedgerStatus.CANCELLED.name());
+            // Cancel each room booking and update ledger if Confirmed earlier then it will go from confirm to cancelled or it will go from payment authorized to cancelled
+            if (bookingGroup.getStatus() == BookingStatus.AWAITING_CUSTOMER_PAYMENT || bookingGroup.getStatus() == BookingStatus.AWAITING_ADMIN_CONFIRMATION) {
+                for (RoomBookingV2 booking : bookings) {
+                    totalBookedRooms += booking.getNumberOfRooms();
+                    booking.setStatus(BookingStatus.CANCELLED);
+                    booking.setCancelledRooms(booking.getNumberOfRooms());
+                    List<LocalDate> dates = booking.getCheckIn().datesUntil(booking.getCheckOut()).toList();
+                    for (LocalDate date : dates) {
+                        // Remove from PAYMENT_AUTHORIZED
+                        roomBookingLedgeV2rRepo.upsertLedger(booking.getRoom().getId(), booking.getId(), date, -booking.getNumberOfRooms(), LedgerStatus.PAYMENT_AUTHORIZED.name());
+                        // Add to CANCELLED
+                        roomBookingLedgeV2rRepo.upsertLedger(booking.getRoom().getId(), booking.getId(), date, booking.getNumberOfRooms(), LedgerStatus.CANCELLED.name());
+                    }
+                }
+            } else {
+                for (RoomBookingV2 booking : bookings) {
+                    totalBookedRooms += booking.getNumberOfRooms();
+                    booking.setStatus(BookingStatus.CANCELLED);
+                    booking.setCancelledRooms(booking.getNumberOfRooms());
+                    List<LocalDate> dates = booking.getCheckIn().datesUntil(booking.getCheckOut()).toList();
+                    for (LocalDate date : dates) {
+                        // Remove from CONFIRMED
+                        roomBookingLedgeV2rRepo.upsertLedger(booking.getRoom().getId(), booking.getId(), date, -booking.getNumberOfRooms(), LedgerStatus.CONFIRMED.name());
+                        // Add to CANCELLED
+                        roomBookingLedgeV2rRepo.upsertLedger(booking.getRoom().getId(), booking.getId(), date, booking.getNumberOfRooms(), LedgerStatus.CANCELLED.name());
+                    }
                 }
             }
             // Update booking group status
             bookingGroup.setStatus(BookingStatus.CANCELLED);
             bookingGroupRepo.save(bookingGroup);
-
             // Save cancellation reason (if provided)
             BookingCancellationLog logEntry = BookingCancellationLog.builder()
                     .bookingGroup(bookingGroup)
@@ -394,15 +429,47 @@ public class PrivateRoomBookingService {
                     .cancelledAt(LocalDateTime.now())
                     .build();
             bookingCancellationLogRepo.save(logEntry);
-            if (eligibleForRefund) {
-                Refund refund = razorpayUtil.createRefund((int) refundAmount * 100, bookingGroup.getBookingGroupCode(), bookingGroup.getRazorpayPaymentId(), "HOTEL");
-                HotelRefund hotelRefund = new HotelRefund();
-                hotelRefund.setBookingGroupCode(bookingGroup.getBookingGroupCode());
-                hotelRefund.setRazorpayPaymentId(bookingGroup.getRazorpayPaymentId());
-                hotelRefund.setRefundAmount(refundAmount);
-                hotelRefund.setRazorpayRefundId(refund.get("id"));
-                hotelRefund.setStatus(RefundStatus.INITIATED);
-                hotelRefundRepo.save(hotelRefund);
+            //issue refund and keep entries
+            double refundAmount = 0.0;
+            boolean eligibleForRefund = true;
+            if (bookingGroup.getStatus() == BookingStatus.CONFIRMED) {
+                /* Currently the refund policy is full refund if canceled on or before 10 days, this rule applies to only confirm bookings*/
+                eligibleForRefund = LocalDate.now().isBefore(earliestCheckIn.minusDays(FULL_HOTEL_REFUND_LIMIT));
+                if (eligibleForRefund) {
+                    log.info("Issuing refund for full amount and booking code: {}", bookingGroup.getBookingGroupCode());
+                    List<HotelRefund> hotelRefunds = new ArrayList<>();
+                    for (HotelBookingPayment hotelBookingPayment : hotelBookingPayments) {
+                        Refund refund = razorpayUtil.createRefund((int) hotelBookingPayment.getAmount() * 100, bookingGroup.getBookingGroupCode(), hotelBookingPayment.getRazorpayPaymentId(), "HOTEL");
+                        HotelRefund hotelRefund = new HotelRefund();
+                        hotelRefund.setBookingGroupCode(bookingGroup.getBookingGroupCode());
+                        hotelRefund.setRazorpayPaymentId(hotelBookingPayment.getRazorpayPaymentId());
+                        hotelRefund.setRefundAmount(hotelBookingPayment.getAmount());
+                        hotelRefund.setRazorpayRefundId(refund.get("id"));
+                        hotelRefund.setStatus(RefundStatus.INITIATED);
+                        hotelRefunds.add(hotelRefund);
+                        refundAmount += hotelBookingPayment.getAmount();
+                    }
+                    hotelRefundRepo.saveAll(hotelRefunds);
+                }
+                else
+                    log.info("No refund for booking code: {}, exceeded refund limit", bookingGroup.getBookingGroupCode());
+            } else {
+                List<HotelRefund> hotelRefunds = new ArrayList<>();
+                log.info("Issuing refund for token amount and booking code: {}", bookingGroup.getBookingGroupCode());
+                for (HotelBookingPayment hotelBookingPayment : hotelBookingPayments) {
+                    if (hotelBookingPayment.getPaymentType() == PaymentType.TOKEN) {
+                        Refund refund = razorpayUtil.createRefund((int) hotelBookingPayment.getAmount() * 100, bookingGroup.getBookingGroupCode(), hotelBookingPayment.getRazorpayPaymentId(), "HOTEL");
+                        HotelRefund hotelRefund = new HotelRefund();
+                        hotelRefund.setBookingGroupCode(bookingGroup.getBookingGroupCode());
+                        hotelRefund.setRazorpayPaymentId(hotelBookingPayment.getRazorpayPaymentId());
+                        hotelRefund.setRefundAmount(hotelBookingPayment.getAmount());
+                        hotelRefund.setRazorpayRefundId(refund.get("id"));
+                        hotelRefund.setStatus(RefundStatus.INITIATED);
+                        hotelRefunds.add(hotelRefund);
+                        refundAmount += hotelBookingPayment.getAmount();
+                    }
+                }
+                hotelRefundRepo.saveAll(hotelRefunds);
             }
             sendBookingCancellationNotification(bookingGroup, eligibleForRefund, refundAmount);
         } catch (InvalidRequestException | UnAuthorizedAccessException e) {
@@ -416,7 +483,6 @@ public class PrivateRoomBookingService {
             log.error("UnexpectedError cancelling booking: {}", e.getMessage());
             throw new BookingProcessingException("Unexpected error cancelling booking");
         }
-
     }
     private void sendBookingCancellationNotification(BookingGroup bookingGroup, boolean eligibleForRefund, double refundAmount) {
         BookingCancellationEmailDTO bookingCancellationEmailDTO = new BookingCancellationEmailDTO();
@@ -441,7 +507,6 @@ public class PrivateRoomBookingService {
         }
         else
             log.error("Could not find customer details while sending hotel booking cancellation notification");
-
     }
 
     public void updateRefundStatus(String refundId, String paymentId,RefundStatus refundStatus, String reason) {
@@ -457,41 +522,171 @@ public class PrivateRoomBookingService {
     private void sendRefundCompleteNotification(HotelRefund hotelRefund) {
         BookingGroup bookingGroup = bookingGroupRepo.findByBookingGroupCode(hotelRefund.getBookingGroupCode()).orElse(null);
         if(bookingGroup != null) {
-            User customer = userRepo.findById(bookingGroup.getUserId()).orElse(null);
-            if(customer != null) {
-                NotificationDTO notificationDTO = new NotificationDTO();
-                notificationDTO.setReceiverName(customer.getName());
-                notificationDTO.setEmail(customer.getEmail());
-                notificationDTO.setMobileNumber(customer.getPhoneNumber());
-                notificationDTO.setNotificationEventType(NotificationEventType.HOTEL_REFUND_COMPLETED);
-                Map<String, Object> payloadMap = mapper.convertValue(hotelRefund, new TypeReference<>() {
-                });
-                notificationDTO.setPayload(payloadMap);
-                notificationPublisher.publishNotification(notificationDTO);
+            List<HotelRefund> hotelRefunds = hotelRefundRepo.findAllByBookingGroupCode(hotelRefund.getBookingGroupCode());
+            boolean allCompleted = true;
+            boolean allFailed = true;
+            boolean noInitiated = true;
+            for (HotelRefund refund : hotelRefunds) {
+                RefundStatus status = refund.getStatus();
+                if (status != RefundStatus.COMPLETED)
+                    allCompleted = false;
+                if (status != RefundStatus.FAILED)
+                    allFailed = false;
+                if (status == RefundStatus.INITIATED)
+                    noInitiated = false;
+                // Early exit if all three are already false
+                if (!allCompleted && !allFailed && !noInitiated)
+                    break;
             }
-            else
-                log.error("Could not find customer details while sending hotel refund completion notification");
+            if(noInitiated) {
+                HotelRefundDTO hotelRefundDTO = new HotelRefundDTO();
+                hotelRefundDTO.setBookingGroupCode(hotelRefund.getBookingGroupCode());
+                hotelRefundDTO.setRefundAmount(hotelRefunds.stream().mapToDouble(HotelRefund::getRefundAmount).sum());
+                if(allCompleted) {
+                    log.info("Hotel refund completed successfully, Booking code: {}", bookingGroup.getBookingGroupCode());
+                    hotelRefundDTO.setStatus(RefundStatus.COMPLETED);
+                }
+                else if(allFailed) {
+                    log.error("Hotel refund failed, Booking code: {}", bookingGroup.getBookingGroupCode());
+                    hotelRefundDTO.setStatus(RefundStatus.FAILED);
+                    hotelRefundDTO.setFailureReason(combineFailureReasons(hotelRefunds));
+                }
+                else {
+                    log.error("Hotel refund partially failed, Booking code: {}", bookingGroup.getBookingGroupCode());
+                    hotelRefundDTO.setStatus(RefundStatus.PARTIALLY_FAILED);
+                    hotelRefundDTO.setFailureReason(combineFailureReasons(hotelRefunds));
+                    hotelRefundDTO.setFailedAmount(hotelRefunds.stream().filter(refund -> refund.getStatus() == RefundStatus.FAILED).mapToDouble(HotelRefund::getRefundAmount).sum());
+                }
+                Map<String, Object> payloadMap = mapper.convertValue(hotelRefundDTO, new TypeReference<>() {
+                });
+
+                User customer = userRepo.findById(bookingGroup.getUserId()).orElse(null);
+                if (customer != null) {
+                    NotificationDTO notificationDTO = new NotificationDTO();
+                    notificationDTO.setReceiverName(customer.getName());
+                    notificationDTO.setEmail(customer.getEmail());
+                    notificationDTO.setMobileNumber(customer.getPhoneNumber());
+                    notificationDTO.setNotificationEventType(NotificationEventType.HOTEL_REFUND_COMPLETED);
+                    notificationDTO.setPayload(payloadMap);
+                    notificationPublisher.publishNotification(notificationDTO);
+                } else
+                    log.error("Could not find customer details while sending hotel refund completion notification");
+            } else
+                log.info("Skipping mail sending as whole refund is not completed. Booking Code: {}", bookingGroup.getBookingGroupCode());
         }
         else
             log.error("Could not find booking details while sending hotel refund completion notification");
+    }
+
+    private String combineFailureReasons(@NotNull List<HotelRefund> hotelRefunds) {
+        return hotelRefunds.stream()
+                .map(HotelRefund::getFailureReason)
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .distinct()
+                .collect(Collector.of(
+                        ArrayList<String>::new,
+                        List::add,
+                        (left, right) -> {
+                            left.addAll(right);
+                            return left;
+                        },
+                        reasons -> {
+                            if (reasons.isEmpty()) {
+                                return "";
+                            } else if (reasons.size() == 1) {
+                                return reasons.get(0);
+                            } else if (reasons.size() == 2) {
+                                return reasons.get(0) + " and " + reasons.get(1);
+                            } else {
+                                return String.join(", ", reasons.subList(0, reasons.size() - 1))
+                                        + ", and " + reasons.get(reasons.size() - 1);
+                            }
+                        }
+                ));
     }
 
     public CancelStatusResponse getRefundStatus(String uid, String bookingGroupCode) {
         BookingGroup bookingGroup = bookingGroupRepo.findByBookingGroupCode(bookingGroupCode).orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
         if (!bookingGroup.getUserId().equals(uid))
             throw new UnAuthorizedAccessException("This booking does not belong to the user");
-        if (!bookingGroup.getStatus().equals(BookingStatus.CANCELLED))
+        if (bookingGroup.getStatus() != BookingStatus.CANCELLED && bookingGroup.getStatus() != BookingStatus.REJECTED)
             throw new InvalidRequestException("This booking is not cancelled");
         BookingCancellationLog bookingCancellationLog = bookingCancellationLogRepo.findByBookingGroup(bookingGroup).orElseThrow(() -> new ResourceNotFoundException("Booking cancellation log not found"));
-        HotelRefund hotelRefund = hotelRefundRepo.findByBookingGroupCode(bookingGroupCode).orElseThrow(() -> new ResourceNotFoundException("Hotel refund record not found"));
-
+        List<HotelRefund> hotelRefunds = hotelRefundRepo.findAllByBookingGroupCode(bookingGroupCode);
+        if(hotelRefunds == null || hotelRefunds.isEmpty())
+            throw new ResourceNotFoundException("Hotel refund record not found");
+        RefundStatus combinedRefundStatus = getCombinedRefundStatus(hotelRefunds);
+        double refundAmount = 0.0;
+        double refundPending = hotelRefunds.stream().mapToDouble(HotelRefund::getRefundAmount).sum();
+        double refundFailed = 0.0;
+        String failureReason = null;
+        switch (combinedRefundStatus) {
+            case COMPLETED -> {
+                refundAmount = refundPending;
+                refundPending = 0.0;
+            }
+            case PARTIALLY_COMPLETED -> {
+                refundAmount = hotelRefunds.stream().filter(hotelRefund -> hotelRefund.getStatus() == RefundStatus.COMPLETED).mapToDouble(HotelRefund::getRefundAmount).sum();
+                refundPending -= refundAmount;
+            }
+            case PARTIALLY_FAILED -> {
+                refundAmount = hotelRefunds.stream().filter(hotelRefund -> hotelRefund.getStatus() == RefundStatus.COMPLETED).mapToDouble(HotelRefund::getRefundAmount).sum();
+                refundFailed = hotelRefunds.stream().filter(hotelRefund -> hotelRefund.getStatus() == RefundStatus.FAILED).mapToDouble(HotelRefund::getRefundAmount).sum();
+                refundPending = refundPending - refundAmount - refundFailed;
+                failureReason = combineFailureReasons(hotelRefunds);
+            }
+            case FAILED -> {
+                refundFailed = refundPending;
+                refundPending = 0.0;
+                failureReason = combineFailureReasons(hotelRefunds);
+            }
+        }
         CancelStatusResponse cancelStatusResponse = new CancelStatusResponse();
-        cancelStatusResponse.setRefundStatus(hotelRefund.getStatus());
-        cancelStatusResponse.setRefundAmount(hotelRefund.getRefundAmount());
+        cancelStatusResponse.setRefundStatus(combinedRefundStatus);
         cancelStatusResponse.setCancelReason(bookingCancellationLog.getReason());
         cancelStatusResponse.setCancelAt(bookingCancellationLog.getCancelledAt());
+        cancelStatusResponse.setRefundAmount(refundAmount);
+        cancelStatusResponse.setRefundPending(refundPending);
+        cancelStatusResponse.setRefundFailed(refundFailed);
+        cancelStatusResponse.setFailureReason(failureReason);
 
         return cancelStatusResponse;
+    }
+
+    private RefundStatus getCombinedRefundStatus(List<HotelRefund> hotelRefunds) {
+        RefundStatus combinedStatus;
+        boolean hasInitialized = false;
+        boolean hasCompleted = false;
+        boolean hasFailed = false;
+        for (HotelRefund refund : hotelRefunds) {
+            switch (refund.getStatus()) {
+                case INITIATED:
+                    hasInitialized = true;
+                    break;
+                case COMPLETED:
+                    hasCompleted = true;
+                    break;
+                case FAILED:
+                    hasFailed = true;
+                    break;
+            }
+        }
+        if (hasFailed && !hasInitialized && !hasCompleted) {
+            combinedStatus = RefundStatus.FAILED;
+        } else if (hasCompleted && !hasInitialized && !hasFailed) {
+            combinedStatus = RefundStatus.COMPLETED;
+        } else if (hasInitialized && !hasCompleted && !hasFailed) {
+            combinedStatus = RefundStatus.INITIATED;
+        } else if (hasFailed) {
+            combinedStatus = RefundStatus.PARTIALLY_FAILED;
+        } else if (hasCompleted) {
+            combinedStatus = RefundStatus.PARTIALLY_COMPLETED;
+        } else {
+            throw new IllegalStateException("Unexpected status combination");
+        }
+        return combinedStatus;
     }
 
 }

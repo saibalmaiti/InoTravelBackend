@@ -42,5 +42,7 @@ public interface HotelRefundRepo extends JpaRepository<HotelRefund, Long> {
     ORDER BY month
 """, nativeQuery = true)
     List<Object[]> getMonthlyRefunds(@Param("hotelId") Long hotelId, @Param("year") int year);
+
+    List<HotelRefund> findAllByBookingGroupCode(String bookingGroupCode);
 }
 

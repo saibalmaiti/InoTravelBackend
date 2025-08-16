@@ -9,6 +9,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
@@ -29,16 +30,14 @@ public class BookingGroup {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private BookingStatus status; // PENDING, CONFIRMED, PARTIALLY_CONFIRMED, CANCELLED
+    private BookingStatus status;
 
     private double totalPrice;
 
-    @Column(unique = true)
-    private String razorpayOrderId;
+    @OneToMany(mappedBy = "bookingGroup", cascade = CascadeType.ALL)
+    private List<HotelBookingPayment> payments;
 
-    private String razorpayPaymentId;
-
-    private LocalDateTime paidAt;
+    private LocalDateTime expiryAt;
 
     @CreationTimestamp
     private LocalDateTime createdAt;
