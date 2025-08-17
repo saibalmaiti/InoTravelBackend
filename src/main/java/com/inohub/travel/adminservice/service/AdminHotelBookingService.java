@@ -158,7 +158,7 @@ public class AdminHotelBookingService {
             if (hotelBookingPayment == null)
                 log.error("Could not find token payment details for booking id {}", bookingId);
             else {
-                Refund refund = razorpayUtil.createRefund((int) hotelBookingPayment.getAmount() * 100, bookingGroup.getBookingGroupCode(), hotelBookingPayment.getRazorpayPaymentId(), "HOTEL");
+                Refund refund = razorpayUtil.createRefund((int) hotelBookingPayment.getAmount() * 100, hotelBookingPayment.getRazorpayPaymentId(), "HOTEL");
                 hotelRefund = new HotelRefund();
                 hotelRefund.setBookingGroupCode(bookingGroup.getBookingGroupCode());
                 hotelRefund.setRazorpayPaymentId(hotelBookingPayment.getRazorpayPaymentId());

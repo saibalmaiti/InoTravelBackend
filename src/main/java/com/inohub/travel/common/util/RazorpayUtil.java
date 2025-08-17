@@ -39,11 +39,10 @@ public class RazorpayUtil {
             return Utils.verifyPaymentSignature(json, secret);
     }
 
-    public Refund createRefund(int amount, String receipt, String paymentId, String bookingType) throws RazorpayException {
+    public Refund createRefund(int amount, String paymentId, String bookingType) throws RazorpayException {
         JSONObject refundRequest = new JSONObject();
         refundRequest.put("amount",amount);
         refundRequest.put("speed", "normal");
-        refundRequest.put("receipt", receipt);
         JSONObject notes = new JSONObject();
         notes.put("bookingType", bookingType);
         refundRequest.put("notes", notes);

@@ -30,6 +30,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import java.awt.print.Book;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -348,12 +349,12 @@ public class PrivateRoomBookingService {
             log.error("Could not find customer details while sending hotel booking/request confirmation notification");
     }
 
-    public PaginatedResponse<CombinedBookingResponseDTO> getAllBookingsOfUser(String uid, int page, int size, BookingStatus status) {
+    public PaginatedResponse<CombinedBookingResponseDTO> getAllBookingsOfUser(String uid, int page, int size, List<BookingStatus> statuses) {
         Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
         Pageable pageable = PageRequest.of(page, size, sort);
         Page<BookingGroup> bookingGroupPage;
-        if (status != null) {
-            bookingGroupPage = bookingGroupRepo.findByUserIdAndStatus(uid, status, pageable);
+        if (statuses != null) {
+            bookingGroupPage = bookingGroupRepo.findByUserIdAndStatusIn(uid, statuses, pageable);
         } else {
             bookingGroupPage = bookingGroupRepo.findByUserId(uid, pageable);
         }
@@ -389,7 +390,8 @@ public class PrivateRoomBookingService {
             List<RoomBookingV2> bookings = bookingGroup.getRoomBookings();
             LocalDate earliestCheckIn = bookings.stream().sorted(Comparator.comparing(RoomBookingV2::getCheckIn)).findFirst().map(RoomBookingV2::getCheckIn).orElseThrow(() -> new BookingProcessingException("Invalid room bookings"));
             int totalBookedRooms = 0;
-            // Cancel each room booking and update ledger if Confirmed earlier then it will go from confirm to cancelled or it will go from payment authorized to cancelled
+            BookingStatus initialBookingStatus = bookingGroup.getStatus();
+            // Cancel each room booking and update ledger if Confirmed earlier than it will go from confirm to cancelled or it will go from payment authorized to cancelled
             if (bookingGroup.getStatus() == BookingStatus.AWAITING_CUSTOMER_PAYMENT || bookingGroup.getStatus() == BookingStatus.AWAITING_ADMIN_CONFIRMATION) {
                 for (RoomBookingV2 booking : bookings) {
                     totalBookedRooms += booking.getNumberOfRooms();
@@ -432,14 +434,15 @@ public class PrivateRoomBookingService {
             //issue refund and keep entries
             double refundAmount = 0.0;
             boolean eligibleForRefund = true;
-            if (bookingGroup.getStatus() == BookingStatus.CONFIRMED) {
+            if (initialBookingStatus == BookingStatus.CONFIRMED) {
                 /* Currently the refund policy is full refund if canceled on or before 10 days, this rule applies to only confirm bookings*/
                 eligibleForRefund = LocalDate.now().isBefore(earliestCheckIn.minusDays(FULL_HOTEL_REFUND_LIMIT));
                 if (eligibleForRefund) {
                     log.info("Issuing refund for full amount and booking code: {}", bookingGroup.getBookingGroupCode());
                     List<HotelRefund> hotelRefunds = new ArrayList<>();
                     for (HotelBookingPayment hotelBookingPayment : hotelBookingPayments) {
-                        Refund refund = razorpayUtil.createRefund((int) hotelBookingPayment.getAmount() * 100, bookingGroup.getBookingGroupCode(), hotelBookingPayment.getRazorpayPaymentId(), "HOTEL");
+                        //todo:work around if one refund got some issue stop or retry
+                        Refund refund = razorpayUtil.createRefund((int) hotelBookingPayment.getAmount() * 100, hotelBookingPayment.getRazorpayPaymentId(), "HOTEL");
                         HotelRefund hotelRefund = new HotelRefund();
                         hotelRefund.setBookingGroupCode(bookingGroup.getBookingGroupCode());
                         hotelRefund.setRazorpayPaymentId(hotelBookingPayment.getRazorpayPaymentId());
@@ -458,7 +461,7 @@ public class PrivateRoomBookingService {
                 log.info("Issuing refund for token amount and booking code: {}", bookingGroup.getBookingGroupCode());
                 for (HotelBookingPayment hotelBookingPayment : hotelBookingPayments) {
                     if (hotelBookingPayment.getPaymentType() == PaymentType.TOKEN) {
-                        Refund refund = razorpayUtil.createRefund((int) hotelBookingPayment.getAmount() * 100, bookingGroup.getBookingGroupCode(), hotelBookingPayment.getRazorpayPaymentId(), "HOTEL");
+                        Refund refund = razorpayUtil.createRefund((int) hotelBookingPayment.getAmount() * 100, hotelBookingPayment.getRazorpayPaymentId(), "HOTEL");
                         HotelRefund hotelRefund = new HotelRefund();
                         hotelRefund.setBookingGroupCode(bookingGroup.getBookingGroupCode());
                         hotelRefund.setRazorpayPaymentId(hotelBookingPayment.getRazorpayPaymentId());
