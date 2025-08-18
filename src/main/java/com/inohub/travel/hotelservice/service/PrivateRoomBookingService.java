@@ -382,7 +382,7 @@ public class PrivateRoomBookingService {
             // Cancel only if confirmed
             if (bookingGroup.getStatus() != BookingStatus.CONFIRMED && bookingGroup.getStatus() != BookingStatus.AWAITING_ADMIN_CONFIRMATION && bookingGroup.getStatus() != BookingStatus.AWAITING_CUSTOMER_PAYMENT)
                 throw new InvalidRequestException("Only paid rooms can be cancelled");
-            if (bookingGroup.getStatus() != BookingStatus.AWAITING_CUSTOMER_PAYMENT && LocalDateTime.now().isAfter(bookingGroup.getExpiryAt()))
+            if (bookingGroup.getStatus() == BookingStatus.AWAITING_CUSTOMER_PAYMENT && LocalDateTime.now().isAfter(bookingGroup.getExpiryAt()))
                 throw new InvalidRequestException("You booking request has expired");
 
             List<HotelBookingPayment> hotelBookingPayments = bookingGroup.getPayments();
