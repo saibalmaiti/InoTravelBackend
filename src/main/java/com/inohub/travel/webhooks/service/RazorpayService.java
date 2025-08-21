@@ -1,5 +1,6 @@
 package com.inohub.travel.webhooks.service;
 
+import com.inohub.travel.common.enums.BookingStatus;
 import com.inohub.travel.common.enums.RefundStatus;
 import com.inohub.travel.hotelservice.service.PrivateRoomBookingService;
 import com.fasterxml.jackson.databind.JsonNode;

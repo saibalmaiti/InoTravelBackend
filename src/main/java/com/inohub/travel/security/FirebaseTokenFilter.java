@@ -77,7 +77,8 @@ public class FirebaseTokenFilter extends OncePerRequestFilter {
         return pathMatcher.match("/v1/public/**", path)
                 || pathMatcher.match("/v1/webhooks/razorpay/**", path)
                 || path.startsWith("/swagger-ui")
-                || path.startsWith("/v3/api-docs");
+                || path.startsWith("/v3/api-docs")
+                || path.startsWith("/actuator");
     }
 
     private void sendUnauthorized(HttpServletResponse response, String message) throws IOException {

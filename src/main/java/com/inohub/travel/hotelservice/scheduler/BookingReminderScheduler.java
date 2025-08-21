@@ -20,4 +20,11 @@ public class BookingReminderScheduler {
         int notificationCount = schedulerService.checkInScheduler(tomorrow);
         log.info("Check-In Reminder Scheduler completed. Total notifications sent: {}", notificationCount);
     }
+
+    @Scheduled(cron = "0 0 11 * * *", zone = "Asia/Kolkata")
+    public void paymentReminderScheduler() {
+        log.info("Running Payment Reminder Scheduler for {}", LocalDate.now());
+        int notificationCount = schedulerService.payemntSchedular();
+        log.info("Payment Reminder Scheduler completed. Total notifications sent: {}", notificationCount);
+    }
 }

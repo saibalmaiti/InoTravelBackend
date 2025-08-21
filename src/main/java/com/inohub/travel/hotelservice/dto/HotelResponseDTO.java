@@ -13,6 +13,7 @@ public class HotelResponseDTO {
     private Long id;
     private String name;
     private String address;
+    private String phoneNumber;
     private String about;
     private LocationDTO location;
     private double latitude;

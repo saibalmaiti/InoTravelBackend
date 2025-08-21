@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
@@ -15,13 +16,16 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class CombinedBookingResponseDTO {
     private String hotelName;
+    private String hotelContact;
+    private String hotelAddress;
     private String bookingGroupCode;
     private BookingStatus status;
     private double totalPrice;
     private LocalDate checkIn;
     private LocalDate checkOut;
-    private LocalDate paidAt;
+    private LocalDateTime paidAt;
+    private LocalDateTime expiredAt;
     private int numberOfGuests;
-    private String razorpayPaymentId;
+    private List<HotelBookingPaymentDTO> payments;
     private List<RoomBookingResponseDTO> roomBookingsList;
 }

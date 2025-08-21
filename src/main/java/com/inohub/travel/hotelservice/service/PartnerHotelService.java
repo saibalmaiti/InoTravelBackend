@@ -114,6 +114,7 @@ public class PartnerHotelService {
         }
         if (request.getName() != null) hotel.setName(request.getName());
         if (request.getAbout() != null) hotel.setAbout(request.getAbout());
+        if(request.getPhoneNumber() != null) hotel.setPhone(request.getPhoneNumber());
         if (request.getAddress() != null) hotel.setAddress(request.getAddress());
         if (request.getLatitude() != null) hotel.setLatitude(request.getLatitude());
         if (request.getLongitude() != null) hotel.setLongitude(request.getLongitude());

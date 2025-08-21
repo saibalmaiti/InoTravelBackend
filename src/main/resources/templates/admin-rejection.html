@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Booking Not Confirmed</title>
+    <style>
+        .im { color: #000000 !important; }
+    </style>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f4f4;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+    <tr>
+        <td>
+            <table align="center" width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+
+                <!-- Header -->
+                <tr>
+                    <td style="background-color: #e67e22; padding: 20px; color: #ffffff; text-align: center;">
+                        <h2 style="margin: 0;">Booking Could Not Be Confirmed</h2>
+                    </td>
+                </tr>
+
+                <!-- Body -->
+                <tr>
+                    <td style="padding: 30px;">
+                        <p style="font-size: 16px;">Hello <strong class="im">[[${name}]]</strong>,</p>
+
+                        <p style="font-size: 15px; color: #333;">
+                            We regret to inform you that your recent hotel booking request could not be confirmed as it was <strong>rejected by the hotel administration</strong>.
+                            We sincerely apologize for the inconvenience this may have caused you.
+                        </p>
+
+                        <p style="font-size: 15px; color: #333;">
+                            While we understand this is disappointing, we encourage you to explore other wonderful options available with Ino Travels — our team is here to help you find the perfect alternative for your trip.
+                        </p>
+
+                        <!-- Booking Info -->
+                        <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Booking ID:</td>
+                                <td style="padding: 10px;">[[${query.bookingId}]]</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Hotel Name:</td>
+                                <td style="padding: 10px;">[[${query.hotelName}]]</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Location:</td>
+                                <td style="padding: 10px;">[[${query.hotelAddress}]]</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Check-In:</td>
+                                <td style="padding: 10px;">[[${query.checkInDate}]]</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Check-Out:</td>
+                                <td style="padding: 10px;">[[${query.checkOutDate}]]</td>
+                            </tr>
+                        </table>
+
+                        <!-- Refund Section -->
+                        <div style="padding: 20px; background-color: #f8f8f8; border-left: 4px solid #2ecc71; margin-top: 20px;">
+                            <p style="font-size: 15px; color: #2ecc71; font-weight: bold;">
+                                Your payment will be refunded in full.
+                            </p>
+                            <p style="font-size: 14px; color: #333;">
+                                Refund Amount: ₹<span th:text="${query.refundAmount}">0</span><br/>
+                                The refund will be processed to your original payment method within <strong>5–7 business days</strong>.
+                            </p>
+                        </div>
+
+                        <p style="font-size: 14px; margin-top: 25px;">
+                            We truly value your trust in Ino Travels and hope to assist you in planning your next memorable trip.
+                            Our support team is ready to help you with alternative bookings or any other queries you may have.
+                        </p>
+
+                        <p style="font-size: 14px; color: #666;">
+                            Regards,<br/>
+                            <strong>Team Ino Travels</strong>
+                        </p>
+                    </td>
+                </tr>
+
+                <!-- Footer -->
+                <tr>
+                    <td style="background-color: #f0f0f0; padding: 15px; text-align: center; font-size: 12px; color: #999;">
+                        &copy; 2025 Ino Travels. All rights reserved.
+                    </td>
+                </tr>
+
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

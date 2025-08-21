@@ -21,6 +21,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -199,12 +200,12 @@ public class PrivateHotelController {
             )
             @RequestParam(defaultValue = "10") int size,
             @Parameter(
-                    description = "Filter by booking status"
+                    description = "Filter by booking statuses"
             )
-            @RequestParam(required = false) BookingStatus status
+            @RequestParam(required = false) List<BookingStatus> statuses
     ) {
         String uid = getTokenUid();
-        return ResponseEntity.ok().body(privateRoomBookingService.getAllBookingsOfUser(uid, page, size, status));
+        return ResponseEntity.ok().body(privateRoomBookingService.getAllBookingsOfUser(uid, page, size, statuses));
     }
 
     @PostMapping("/hotel/cancel")

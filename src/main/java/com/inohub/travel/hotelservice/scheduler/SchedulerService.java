@@ -41,7 +41,6 @@ public class SchedulerService {
         log.info("Cleaning up {} stale booking groups", staleGroups.size());
         for (BookingGroup group : staleGroups) {
             try {
-                group.setStatus(BookingStatus.EXPIRED);
 
                 for (RoomBookingV2 booking : group.getRoomBookings()) {
                     booking.setStatus(BookingStatus.EXPIRED);
@@ -50,14 +49,24 @@ public class SchedulerService {
                     //update the ledger entries
                     List<LocalDate> dates = booking.getCheckIn().datesUntil(booking.getCheckOut()).toList();
                     for (LocalDate date : dates) {
-                        // Remove from PENDING
-                        roomBookingLedgeV2rRepo.upsertLedger(
-                                booking.getRoom().getId(),
-                                booking.getId(),
-                                date,
-                                -booking.getNumberOfRooms(),
-                                LedgerStatus.PENDING.name()
-                        );
+                        if(group.getStatus() == BookingStatus.PENDING) {
+                            // Remove from PENDING or PAYMENT_AUTHORIZED based on booking group status
+                            roomBookingLedgeV2rRepo.upsertLedger(
+                                    booking.getRoom().getId(),
+                                    booking.getId(),
+                                    date,
+                                    -booking.getNumberOfRooms(),
+                                    LedgerStatus.PENDING.name()
+                            );
+                        } else {
+                            roomBookingLedgeV2rRepo.upsertLedger(
+                                    booking.getRoom().getId(),
+                                    booking.getId(),
+                                    date,
+                                    -booking.getNumberOfRooms(),
+                                    LedgerStatus.PAYMENT_AUTHORIZED.name()
+                            );
+                        }
                         // Add to RELEASED
                         roomBookingLedgeV2rRepo.upsertLedger(
                                 booking.getRoom().getId(),
@@ -68,13 +77,15 @@ public class SchedulerService {
                         );
                     }
                 }
+                group.setStatus(BookingStatus.EXPIRED);
                 bookingGroupRepo.save(group);
             } catch (Exception e) {
                 log.error("Failed to clean bookingGroup {}", group.getId(), e);
             }
         }
         //delete all zero count entries
-        roomBookingLedgeV2rRepo.deleteAllZeroBookedCountEntries();
+        int recordDeleteCount = roomBookingLedgeV2rRepo.deleteAllZeroBookedCountEntries();
+        log.info("Deleted {} ledger entries with zero count", recordDeleteCount);
     }
 
     @Transactional
@@ -98,5 +109,10 @@ public class SchedulerService {
             notificationPublisher.publishNotification(notificationDTO);
         }
         return bookingGroups.size();
+    }
+
+    public int payemntSchedular() {
+
+        return 0;
     }
 }

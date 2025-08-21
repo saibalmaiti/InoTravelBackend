@@ -29,6 +29,8 @@ public class Hotel {
     @Column(length = 2000)
     private String about;
 
+    private String phone;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "partner_id", nullable = false)
     private Partner partner;

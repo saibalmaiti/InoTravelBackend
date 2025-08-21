@@ -128,4 +128,17 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(Map.of("error", "Internal Server Error", "message", "Something went wrong. Please try again later."));
     }
+    @ExceptionHandler(BookingAlreadyConfirmed.class)
+    public ResponseEntity<?> handleBookingAlreadyConfirmed(BookingAlreadyConfirmed ex) {
+        log.warn(ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Conflict", "message", ex.getMessage()));
+    }
+    @ExceptionHandler(BookingCaptureException.class)
+    public ResponseEntity<?> handleBookingCaptureException(BookingCaptureException ex) {
+        log.warn(ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("error", "RazorpayIssue", "message", ex.getMessage()));
+    }
+
 }
