@@ -141,4 +141,18 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", "RazorpayIssue", "message", ex.getMessage()));
     }
 
+    @ExceptionHandler(DuplicateCarPackageCarTypeException.class)
+    public ResponseEntity<?> handleDuplicateCarPackageCarTypeException(DuplicateCarPackageCarTypeException ex) {
+        log.warn(ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Conflict", "message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(CarPackageCreationException.class)
+    public ResponseEntity<?> handleCarPackageCreationException(CarPackageCreationException ex) {
+        log.warn(ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", "Bad Request", "message", ex.getMessage()));
+    }
+
 }

@@ -39,7 +39,7 @@ public class CarPackage {
     @JoinColumn(name = "destination_id")
     private Destination destination;
 
-    @Column(nullable = false)
+    @Column(name = "drop_location", nullable = false)
     private String dropLocation;
 
     private Boolean isActive = true;

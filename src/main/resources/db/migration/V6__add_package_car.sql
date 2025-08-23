@@ -54,7 +54,6 @@ CREATE TABLE car_type
     ac_available     BOOLEAN                     NOT NULL DEFAULT TRUE,
     is_available     BOOLEAN                     NOT NULL DEFAULT TRUE,
     notes            VARCHAR(500),
-    car_package_id   BIGINT                      NOT NULL,
     created_at       TIMESTAMP WITHOUT TIME ZONE NOT NULL,
     updated_at       TIMESTAMP WITHOUT TIME ZONE NOT NULL
 );

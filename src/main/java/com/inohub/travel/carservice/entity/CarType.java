@@ -13,6 +13,9 @@ import java.time.LocalDateTime;
 @Entity
 @AllArgsConstructor
 @NoArgsConstructor
+@Table(name = "car_type", uniqueConstraints = @UniqueConstraint(
+        columnNames = {"car_type", "car_name"}
+))
 public class CarType {
 
     @Id

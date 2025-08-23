@@ -6,7 +6,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "destination")
+@Table(name = "destination", uniqueConstraints = @UniqueConstraint(
+        columnNames = {"name", "state"}))
 @AllArgsConstructor
 @NoArgsConstructor
 @Data
