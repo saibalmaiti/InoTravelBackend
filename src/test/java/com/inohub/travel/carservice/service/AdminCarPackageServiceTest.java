@@ -497,4 +497,143 @@ class AdminCarPackageServiceTest {
         ));
         return carTypeDTO;
     }
+
+    // ========== changeCarPackageStatus Method Tests ==========
+
+    @Test
+    void testChangeCarPackageStatus_Success_Activate() {
+        // Arrange
+        long carPackageId = 1L;
+        boolean newStatus = true;
+        
+        CarPackage existingCarPackage = new CarPackage();
+        existingCarPackage.setId(carPackageId);
+        existingCarPackage.setTitle("Test Car Package");
+        existingCarPackage.setIsActive(false); // Initially inactive
+        
+        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.of(existingCarPackage));
+        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(existingCarPackage);
+
+        // Act
+        adminCarPackageService.changeCarPackageStatus(carPackageId, newStatus);
+
+        // Assert
+        verify(carPackageRepo).findById(carPackageId);
+        verify(carPackageRepo).save(any(CarPackage.class));
+        assertTrue(existingCarPackage.getIsActive());
+    }
+
+    @Test
+    void testChangeCarPackageStatus_Success_Deactivate() {
+        // Arrange
+        long carPackageId = 1L;
+        boolean newStatus = false;
+        
+        CarPackage existingCarPackage = new CarPackage();
+        existingCarPackage.setId(carPackageId);
+        existingCarPackage.setTitle("Test Car Package");
+        existingCarPackage.setIsActive(true); // Initially active
+        
+        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.of(existingCarPackage));
+        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(existingCarPackage);
+
+        // Act
+        adminCarPackageService.changeCarPackageStatus(carPackageId, newStatus);
+
+        // Assert
+        verify(carPackageRepo).findById(carPackageId);
+        verify(carPackageRepo).save(any(CarPackage.class));
+        assertFalse(existingCarPackage.getIsActive());
+    }
+
+    @Test
+    void testChangeCarPackageStatus_CarPackageNotFound() {
+        // Arrange
+        long carPackageId = 999L;
+        boolean newStatus = true;
+        
+        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> adminCarPackageService.changeCarPackageStatus(carPackageId, newStatus)
+        );
+        
+        assertEquals("Car package not found", exception.getMessage());
+        verify(carPackageRepo).findById(carPackageId);
+        verify(carPackageRepo, never()).save(any(CarPackage.class));
+    }
+
+    @Test
+    void testChangeCarPackageStatus_SameStatus_NoChange() {
+        // Arrange
+        long carPackageId = 1L;
+        boolean newStatus = true; // Same as current status
+        
+        CarPackage existingCarPackage = new CarPackage();
+        existingCarPackage.setId(carPackageId);
+        existingCarPackage.setTitle("Test Car Package");
+        existingCarPackage.setIsActive(true); // Already active
+        
+        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.of(existingCarPackage));
+        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(existingCarPackage);
+
+        // Act
+        adminCarPackageService.changeCarPackageStatus(carPackageId, newStatus);
+
+        // Assert
+        verify(carPackageRepo).findById(carPackageId);
+        verify(carPackageRepo).save(any(CarPackage.class));
+        assertTrue(existingCarPackage.getIsActive());
+    }
+
+    @Test
+    void testChangeCarPackageStatus_WithNullIsActive() {
+        // Arrange
+        long carPackageId = 1L;
+        boolean newStatus = true;
+        
+        CarPackage existingCarPackage = new CarPackage();
+        existingCarPackage.setId(carPackageId);
+        existingCarPackage.setTitle("Test Car Package");
+        existingCarPackage.setIsActive(null); // Initially null
+        
+        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.of(existingCarPackage));
+        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(existingCarPackage);
+
+        // Act
+        adminCarPackageService.changeCarPackageStatus(carPackageId, newStatus);
+
+        // Assert
+        verify(carPackageRepo).findById(carPackageId);
+        verify(carPackageRepo).save(any(CarPackage.class));
+        assertTrue(existingCarPackage.getIsActive());
+    }
+
+    @Test
+    void testChangeCarPackageStatus_MultipleStatusChanges() {
+        // Arrange
+        long carPackageId = 1L;
+        
+        CarPackage existingCarPackage = new CarPackage();
+        existingCarPackage.setId(carPackageId);
+        existingCarPackage.setTitle("Test Car Package");
+        existingCarPackage.setIsActive(true); // Initially active
+        
+        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.of(existingCarPackage));
+        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(existingCarPackage);
+
+        // Act - Change to inactive
+        adminCarPackageService.changeCarPackageStatus(carPackageId, false);
+        assertFalse(existingCarPackage.getIsActive());
+
+        // Act - Change back to active
+        adminCarPackageService.changeCarPackageStatus(carPackageId, true);
+        assertTrue(existingCarPackage.getIsActive());
+
+        // Assert
+        verify(carPackageRepo, times(2)).findById(carPackageId);
+        verify(carPackageRepo, times(2)).save(any(CarPackage.class));
+    }
 }

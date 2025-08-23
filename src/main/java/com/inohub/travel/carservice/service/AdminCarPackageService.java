@@ -19,6 +19,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.stream.Stream;
 
 @Slf4j
@@ -123,4 +124,9 @@ public class AdminCarPackageService {
     }
 
 
+    public void changeCarPackageStatus(long id, boolean status) {
+        CarPackage carPackage = carPackageRepo.findById(id).orElseThrow(()-> new IllegalArgumentException("Car package not found"));
+        carPackage.setIsActive(status);
+        carPackageRepo.save(carPackage);
+    }
 }
