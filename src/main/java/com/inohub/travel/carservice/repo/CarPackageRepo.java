@@ -2,18 +2,16 @@ package com.inohub.travel.carservice.repo;
 
 import com.inohub.travel.carservice.dto.CarPackageSearchResponse;
 import com.inohub.travel.carservice.entity.CarPackage;
-import com.inohub.travel.carservice.entity.CarType;
+import com.inohub.travel.carservice.enums.CarType;
 import com.inohub.travel.common.entity.Destination;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-
 import java.util.List;
 
 @Repository
 public interface CarPackageRepo extends JpaRepository<CarPackage, Long> {
-    List<CarPackage> findAllByDestinationInAndIsActiveTrue(List<Destination> destinations);
 
     @Query("""
     SELECT new com.inohub.travel.carservice.dto.CarPackageSearchResponse(

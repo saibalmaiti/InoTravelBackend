@@ -31,8 +31,8 @@ public class PublicCarPackageController {
     }
 
     @GetMapping("/search/package")
-    public ResponseEntity<List<CarPackageSearchResponse>> searchPackage(@RequestParam String area, @RequestParam Integer month, @RequestParam(required = false) CarType carType, @RequestParam(required = false) Integer duration) {
-        return ResponseEntity.ok(publicCarPackageService.searchPackage(area, month, carType, duration));
+    public ResponseEntity<List<CarPackageSearchResponse>> searchPackage(@RequestParam String area, @RequestParam Integer month, @RequestParam(required = false) List<CarType> carTypes, @RequestParam(required = false) Integer duration) {
+        return ResponseEntity.ok(publicCarPackageService.searchPackage(area, month, carTypes, duration));
     }
 
 

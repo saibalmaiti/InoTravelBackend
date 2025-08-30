@@ -36,11 +36,8 @@ public class PublicCarPackageService {
         return states.isEmpty() ? List.of() : states;
     }
 
-    public List<CarPackageSearchResponse> searchPackage(String area, Integer month, CarType carType, Integer duration) {
+    public List<CarPackageSearchResponse> searchPackage(String area, Integer month, List<CarType> carTypes, Integer duration) {
         List<Destination> destinations = destinationRepo.searchByNameOrState(area);
-        List<com.inohub.travel.carservice.entity.CarType> carTypes = null;
-        if (carType != null)
-            carTypes = carTypeRepo.findAllByCarType(carType);
         log.info("Searching for destinations:{} in month: {}, duration: {}, cars: {}", destinations, month, duration, carTypes);
         return carPackageRepo.searchCarPackages(destinations, month, duration, carTypes);
 
