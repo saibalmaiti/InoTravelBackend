@@ -28,7 +28,6 @@ public class PublicCarPackageService {
     private final CarPackageInclusionRepo carPackageInclusionRepo;
     private final CarPackageCarTypeRepo carPackageCarTypeRepo;
     private final CarPackageSeasonPriceRepo carPackageSeasonPriceRepo;
-    private final CarTypeRepo carTypeRepo;
     private final CarPackageMapper carPackageMapper;
 
     public List<String> getDestinations() {
@@ -39,7 +38,7 @@ public class PublicCarPackageService {
 
     public List<String> getStates() {
         List<String> states = destinationRepo.findAll().stream()
-                .map(Destination::getState).toList();
+                .map(Destination::getState).distinct().toList();
         return states.isEmpty() ? List.of() : states;
     }
 
@@ -58,6 +57,7 @@ public class PublicCarPackageService {
         List<CarPackageCarType>  carPackageCarTypes = carPackageCarTypeRepo.findAllByCarPackage(carPackage);
         //creating the response
         CarPackageDetailsResponse carPackageDetailsResponse = new CarPackageDetailsResponse();
+        carPackageDetailsResponse.setPackageId(carPackage.getId());
         carPackageDetailsResponse.setTitle(carPackage.getTitle());
         carPackageDetailsResponse.setDescription(carPackage.getDescription());
         carPackageDetailsResponse.setDurationDays(carPackage.getDurationDays());
@@ -70,7 +70,7 @@ public class PublicCarPackageService {
         carPackageDetailsResponse.setItineraries(carPackageItineraries.stream().map(carPackageMapper::toItineraryResponse).toList());
         carPackageDetailsResponse.setCarDetails(carPackageCarTypes.stream().map(carPackageCarType -> {
             CarDetailsResponse carDetailsResponse = carPackageMapper.toCarDetailsResponse(carPackageCarType.getCarType());
-            List<CarPackageSeasonPrice> carPackageSeasonPrices = carPackageSeasonPriceRepo.findAllByCarPackageCarTypeAndIsActiveTrue(carPackageCarType);
+            List<CarPackageSeasonPrice> carPackageSeasonPrices = carPackageSeasonPriceRepo.findAllByCarPackageCarType(carPackageCarType);
             List<SeasonPriceResponse> seasonPriceResponses = carPackageSeasonPrices.stream().map(carPackageMapper::toSeasonPriceResponse).toList();
             carDetailsResponse.setCarPrices(seasonPriceResponses);
             return carDetailsResponse;

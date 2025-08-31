@@ -11,7 +11,7 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CarDetailsResponse {
-    private long carId;
+    private Long carId;
     private CarType carType;
     private String carName;
     private Integer capacity;

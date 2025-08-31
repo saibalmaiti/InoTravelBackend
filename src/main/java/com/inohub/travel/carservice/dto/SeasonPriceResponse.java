@@ -8,8 +8,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class SeasonPriceResponse {
-    private long seasonPriceId;
+    private Long seasonPriceId;
     private Integer startMonth;
     private Integer endMonth;
     private Double price;
+    private Boolean isActive;
 }

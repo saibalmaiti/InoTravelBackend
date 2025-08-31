@@ -10,4 +10,10 @@ import java.util.List;
 @Repository
 public interface CarPackageSeasonPriceRepo extends JpaRepository<CarPackageSeasonPrice, Long> {
     List<CarPackageSeasonPrice> findAllByCarPackageCarTypeAndIsActiveTrue(CarPackageCarType carPackageCarType);
+
+    void deleteAllByCarPackageCarTypeIn(List<CarPackageCarType> carPackageCarTypes);
+
+    List<CarPackageSeasonPrice> findAllByCarPackageCarType(CarPackageCarType carPackageCarType);
+
+    void deleteAllByCarPackageCarType(CarPackageCarType carPackageCarType);
 }

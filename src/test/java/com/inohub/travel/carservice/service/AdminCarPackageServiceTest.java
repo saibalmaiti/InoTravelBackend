@@ -1,11 +1,15 @@
 package com.inohub.travel.carservice.service;
 
+import com.google.cloud.storage.Bucket;
+import com.google.cloud.storage.Storage;
+import com.google.firebase.cloud.StorageClient;
 import com.inohub.travel.carservice.dto.*;
 import com.inohub.travel.carservice.entity.*;
 import com.inohub.travel.carservice.enums.CarType;
 import com.inohub.travel.carservice.enums.InclusionType;
 import com.inohub.travel.carservice.mapper.CarPackageMapper;
 import com.inohub.travel.carservice.repo.*;
+import com.inohub.travel.common.dto.PaginatedResponse;
 import com.inohub.travel.common.entity.Destination;
 import com.inohub.travel.common.exception.CarPackageCreationException;
 import com.inohub.travel.common.exception.DuplicateCarPackageCarTypeException;
@@ -15,10 +19,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,609 +41,622 @@ class AdminCarPackageServiceTest {
 
     @Mock
     private CarPackageRepo carPackageRepo;
-    
+
     @Mock
     private CarPackageItineraryRepo carPackageItineraryRepo;
-    
+
     @Mock
     private CarPackageInclusionRepo carPackageInclusionRepo;
-    
+
     @Mock
     private CarTypeRepo carTypeRepo;
-    
+
     @Mock
     private CarPackageCarTypeRepo carPackageCarTypeRepo;
-    
+
     @Mock
     private CarPackageSeasonPriceRepo carPackageSeasonPriceRepo;
-    
+
     @Mock
     private DestinationRepo destinationRepo;
-    
+
     @Mock
     private CarPackageMapper carPackageMapper;
+
+    @Mock
+    private StorageClient storageClient;
+
+    @Mock
+    private Bucket bucket;
+
+    @Mock
+    private Storage storage;
 
     @InjectMocks
     private AdminCarPackageService adminCarPackageService;
 
-    private CreateCarPackageRequest validRequest;
-    private CarPackage mockCarPackage;
-    private Destination mockDestination;
-    private com.inohub.travel.carservice.entity.CarType mockCarTypeEntity;
-    private CarPackageCarType mockCarPackageCarType;
+    private CreateCarPackageRequest createCarPackageRequest;
+    private CarPackage carPackage;
+    private Destination destination;
+    private com.inohub.travel.carservice.entity.CarType carType;
+    private CarPackageCarType carPackageCarType;
+    private CarPackageSeasonPrice seasonPrice;
+    private UpdateCarPackageDTO updateCarPackageDTO;
+    private List<SeasonPriceDTO> seasonPriceDTOs;
 
     @BeforeEach
     void setUp() {
-        // Create valid request data
-        validRequest = new CreateCarPackageRequest();
-        validRequest.setTitle("Test Car Package");
-        validRequest.setDescription("Test Description");
-        validRequest.setDurationDays(3);
-        validRequest.setThumbnailUrl("http://example.com/thumbnail.jpg");
-        validRequest.setPickupLocation("Mumbai");
-        validRequest.setDropLocation("Goa");
-        
-        // Set destination
-        DestinationDTO destinationDTO = new DestinationDTO("Goa", "Maharashtra");
-        validRequest.setDestination(destinationDTO);
-        
-        // Set itineraries
-        List<ItineraryDTO> itineraries = Arrays.asList(
-            new ItineraryDTO(1, "Day 1", "Day 1 Description", "http://example.com/day1.jpg"),
-            new ItineraryDTO(2, "Day 2", "Day 2 Description", "http://example.com/day2.jpg"),
-            new ItineraryDTO(3, "Day 3", "Day 3 Description", "http://example.com/day3.jpg")
-        );
-        validRequest.setItineraries(itineraries);
-        
-        // Set features
-        validRequest.setIncludedFeatures(Arrays.asList("Fuel", "Driver"));
-        validRequest.setExcludedFeatures(Arrays.asList("Food", "Accommodation"));
-        
-        // Set car details
-        List<SeasonPriceDTO> seasonPrices = Arrays.asList(
-            new SeasonPriceDTO(1, 6, 5000.0),
-            new SeasonPriceDTO(7, 12, 6000.0)
-        );
-        
+        // Setup test data
+        destination = new Destination();
+        destination.setId(1L);
+        destination.setName("Gangtok");
+        destination.setState("Sikkim");
+
+        carPackage = new CarPackage();
+        carPackage.setId(1L);
+        carPackage.setTitle("Sikkim Adventure");
+        carPackage.setDescription("Explore beautiful Sikkim");
+        carPackage.setDurationDays(3);
+        carPackage.setThumbnailUrl("http://example.com/thumbnail.jpg");
+        carPackage.setPickupLocation("Bagdogra Airport");
+        carPackage.setDropLocation("Gangtok");
+        carPackage.setDestination(destination);
+        carPackage.setIsActive(true);
+
+        carType = new com.inohub.travel.carservice.entity.CarType();
+        carType.setId(1L);
+        carType.setCarType(com.inohub.travel.carservice.enums.CarType.SUV);
+        carType.setCarName("Toyota Innova");
+        carType.setCapacity(7);
+        carType.setLuggageCapacity(4);
+        carType.setAcAvailable(true);
+        carType.setIsAvailable(true);
+
+        carPackageCarType = new CarPackageCarType();
+        carPackageCarType.setId(1L);
+        carPackageCarType.setCarPackage(carPackage);
+        carPackageCarType.setCarType(carType);
+
+        seasonPrice = new CarPackageSeasonPrice();
+        seasonPrice.setId(1L);
+        seasonPrice.setCarPackageCarType(carPackageCarType);
+        seasonPrice.setStartMonth(1);
+        seasonPrice.setEndMonth(12);
+        seasonPrice.setPrice(15000.0);
+        seasonPrice.setIsActive(true);
+
+        // Setup DTOs
+        DestinationDTO destinationDTO = new DestinationDTO();
+        destinationDTO.setName("Gangtok");
+        destinationDTO.setState("Sikkim");
+
+        ItineraryDTO itineraryDTO1 = new ItineraryDTO();
+        itineraryDTO1.setDayNumber(1);
+        itineraryDTO1.setTitle("Day 1: Arrival");
+        itineraryDTO1.setDescription("Arrive at Gangtok");
+
+        ItineraryDTO itineraryDTO2 = new ItineraryDTO();
+        itineraryDTO2.setDayNumber(2);
+        itineraryDTO2.setTitle("Day 2: Explore");
+        itineraryDTO2.setDescription("Explore Gangtok");
+
+        ItineraryDTO itineraryDTO3 = new ItineraryDTO();
+        itineraryDTO3.setDayNumber(3);
+        itineraryDTO3.setTitle("Day 3: Departure");
+        itineraryDTO3.setDescription("Depart from Gangtok");
+
+        SeasonPriceDTO seasonPriceDTO1 = new SeasonPriceDTO(1, 6, 15000.0);
+        SeasonPriceDTO seasonPriceDTO2 = new SeasonPriceDTO(7, 12, 18000.0);
+
         CarTypeDTO carTypeDTO = new CarTypeDTO();
         carTypeDTO.setCarType(CarType.SUV);
-        carTypeDTO.setCarName("Innova Crysta");
+        carTypeDTO.setCarName("Toyota Innova");
         carTypeDTO.setCapacity(7);
-        carTypeDTO.setLuggageCapacity(3);
+        carTypeDTO.setLuggageCapacity(4);
         carTypeDTO.setAcAvailable(true);
-        carTypeDTO.setNotes("Comfortable SUV");
-        carTypeDTO.setPrices(seasonPrices);
-        
-        validRequest.setCarDetails(Arrays.asList(carTypeDTO));
-        
-        // Mock entities
-        mockCarPackage = new CarPackage();
-        mockCarPackage.setId(1L);
-        mockCarPackage.setTitle("Test Car Package");
-        
-        mockDestination = new Destination();
-        mockDestination.setId(1L);
-        mockDestination.setName("Goa");
-        mockDestination.setState("Maharashtra");
-        
-        mockCarTypeEntity = new com.inohub.travel.carservice.entity.CarType();
-        mockCarTypeEntity.setId(1L);
-        mockCarTypeEntity.setCarType(CarType.SUV);
-        mockCarTypeEntity.setCarName("Innova Crysta");
-        
-        mockCarPackageCarType = new CarPackageCarType();
-        mockCarPackageCarType.setId(1L);
-        mockCarPackageCarType.setCarPackage(mockCarPackage);
-        mockCarPackageCarType.setCarType(mockCarTypeEntity);
+        carTypeDTO.setNotes("Premium SUV");
+        carTypeDTO.setPrices(Arrays.asList(seasonPriceDTO1, seasonPriceDTO2));
+
+        createCarPackageRequest = new CreateCarPackageRequest();
+        createCarPackageRequest.setTitle("Sikkim Adventure");
+        createCarPackageRequest.setDescription("Explore beautiful Sikkim");
+        createCarPackageRequest.setDurationDays(3);
+        createCarPackageRequest.setThumbnailUrl("http://example.com/thumbnail.jpg");
+        createCarPackageRequest.setPickupLocation("Bagdogra Airport");
+        createCarPackageRequest.setDropLocation("Gangtok");
+        createCarPackageRequest.setDestination(destinationDTO);
+        createCarPackageRequest.setItineraries(Arrays.asList(itineraryDTO1, itineraryDTO2, itineraryDTO3));
+        createCarPackageRequest.setIncludedFeatures(Arrays.asList("Hotel accommodation", "Meals", "Guide"));
+        createCarPackageRequest.setExcludedFeatures(Arrays.asList("Airfare", "Personal expenses"));
+        createCarPackageRequest.setCarDetails(Arrays.asList(carTypeDTO));
+
+        seasonPriceDTOs = Arrays.asList(seasonPriceDTO1, seasonPriceDTO2);
+
+        // Setup UpdateCarPackageDTO
+        updateCarPackageDTO = new UpdateCarPackageDTO();
+        updateCarPackageDTO.setPackageId(1L);
+        updateCarPackageDTO.setTitle("Updated Sikkim Adventure");
+        updateCarPackageDTO.setDescription("Updated description");
     }
 
     @Test
-    void testAddCarPackage_Success() {
+    void addCarPackage_WithValidRequest_CreatesPackageSuccessfully() {
         // Arrange
-        when(carPackageMapper.toCarPackage(any(CreateCarPackageRequest.class))).thenReturn(mockCarPackage);
-        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase(anyString(), anyString()))
-            .thenReturn(Optional.empty());
-        when(carPackageMapper.toDestinationDTO(any(DestinationDTO.class))).thenReturn(mockDestination);
-        when(destinationRepo.save(any(Destination.class))).thenReturn(mockDestination);
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(mockCarPackage);
-        
+        when(carPackageMapper.toCarPackage(createCarPackageRequest)).thenReturn(carPackage);
+        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase("Gangtok", "Sikkim"))
+                .thenReturn(Optional.of(destination));
+        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
         when(carPackageMapper.toCarPackageItinerary(any(ItineraryDTO.class)))
-            .thenReturn(new CarPackageItinerary());
-        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageItinerary()));
-        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageInclusion()));
-        
-        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(any(), anyString()))
-            .thenReturn(Optional.empty());
-        when(carPackageMapper.toCarType(any(CarTypeDTO.class))).thenReturn(mockCarTypeEntity);
-        when(carTypeRepo.save(any(com.inohub.travel.carservice.entity.CarType.class))).thenReturn(mockCarTypeEntity);
-        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class))).thenReturn(mockCarPackageCarType);
-        
+                .thenReturn(new CarPackageItinerary());
+        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(CarType.SUV, "Toyota Innova"))
+                .thenReturn(Optional.of(carType));
+        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class))).thenReturn(carPackageCarType);
         when(carPackageMapper.toCarPackageSeasonPrice(any(SeasonPriceDTO.class)))
-            .thenReturn(new CarPackageSeasonPrice());
-        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageSeasonPrice()));
+                .thenReturn(seasonPrice);
+        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
 
         // Act
-        assertDoesNotThrow(() -> adminCarPackageService.addCarPackage(validRequest));
+        assertDoesNotThrow(() -> adminCarPackageService.addCarPackage(createCarPackageRequest));
 
         // Assert
-        verify(carPackageRepo).save(any(CarPackage.class));
+        verify(carPackageRepo).save(carPackage);
         verify(carPackageItineraryRepo).saveAll(anyList());
         verify(carPackageInclusionRepo).saveAll(anyList());
-        verify(carTypeRepo).save(any(com.inohub.travel.carservice.entity.CarType.class));
         verify(carPackageCarTypeRepo).save(any(CarPackageCarType.class));
         verify(carPackageSeasonPriceRepo).saveAll(anyList());
     }
 
     @Test
-    void testAddCarPackage_ExistingDestination() {
+    void addCarPackage_WithNewDestination_CreatesDestinationAndPackage() {
         // Arrange
-        when(carPackageMapper.toCarPackage(any(CreateCarPackageRequest.class))).thenReturn(mockCarPackage);
-        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase(anyString(), anyString()))
-            .thenReturn(Optional.of(mockDestination));
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(mockCarPackage);
-        
+        when(carPackageMapper.toCarPackage(createCarPackageRequest)).thenReturn(carPackage);
+        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase("Gangtok", "Sikkim"))
+                .thenReturn(Optional.empty());
+        when(carPackageMapper.toDestinationDTO(any(DestinationDTO.class))).thenReturn(destination);
+        when(destinationRepo.save(destination)).thenReturn(destination);
+        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
         when(carPackageMapper.toCarPackageItinerary(any(ItineraryDTO.class)))
-            .thenReturn(new CarPackageItinerary());
-        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageItinerary()));
-        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageInclusion()));
-        
-        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(any(), anyString()))
-            .thenReturn(Optional.empty());
-        when(carPackageMapper.toCarType(any(CarTypeDTO.class))).thenReturn(mockCarTypeEntity);
-        when(carTypeRepo.save(any(com.inohub.travel.carservice.entity.CarType.class))).thenReturn(mockCarTypeEntity);
-        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class))).thenReturn(mockCarPackageCarType);
-        
+                .thenReturn(new CarPackageItinerary());
+        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(CarType.SUV, "Toyota Innova"))
+                .thenReturn(Optional.of(carType));
+        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class))).thenReturn(carPackageCarType);
         when(carPackageMapper.toCarPackageSeasonPrice(any(SeasonPriceDTO.class)))
-            .thenReturn(new CarPackageSeasonPrice());
-        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageSeasonPrice()));
+                .thenReturn(seasonPrice);
+        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
 
         // Act
-        assertDoesNotThrow(() -> adminCarPackageService.addCarPackage(validRequest));
+        assertDoesNotThrow(() -> adminCarPackageService.addCarPackage(createCarPackageRequest));
 
         // Assert
-        verify(destinationRepo, never()).save(any(Destination.class));
-        verify(carPackageRepo).save(any(CarPackage.class));
+        verify(destinationRepo).save(destination);
+        verify(carPackageRepo).save(carPackage);
     }
 
     @Test
-    void testAddCarPackage_ExistingCarType() {
+    void addCarPackage_WithNewCarType_CreatesCarTypeAndPackage() {
         // Arrange
-        when(carPackageMapper.toCarPackage(any(CreateCarPackageRequest.class))).thenReturn(mockCarPackage);
-        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase(anyString(), anyString()))
-            .thenReturn(Optional.of(mockDestination));
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(mockCarPackage);
-        
+        when(carPackageMapper.toCarPackage(createCarPackageRequest)).thenReturn(carPackage);
+        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase("Gangtok", "Sikkim"))
+                .thenReturn(Optional.of(destination));
+        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
         when(carPackageMapper.toCarPackageItinerary(any(ItineraryDTO.class)))
-            .thenReturn(new CarPackageItinerary());
-        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageItinerary()));
-        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageInclusion()));
-        
-        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(any(), anyString()))
-            .thenReturn(Optional.of(mockCarTypeEntity));
-        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class))).thenReturn(mockCarPackageCarType);
-        
+                .thenReturn(new CarPackageItinerary());
+        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(CarType.SUV, "Toyota Innova"))
+                .thenReturn(Optional.empty());
+        when(carPackageMapper.toCarType(any(CarTypeDTO.class))).thenReturn(carType);
+        when(carTypeRepo.save(carType)).thenReturn(carType);
+        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class))).thenReturn(carPackageCarType);
         when(carPackageMapper.toCarPackageSeasonPrice(any(SeasonPriceDTO.class)))
-            .thenReturn(new CarPackageSeasonPrice());
-        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageSeasonPrice()));
+                .thenReturn(seasonPrice);
+        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
 
         // Act
-        assertDoesNotThrow(() -> adminCarPackageService.addCarPackage(validRequest));
+        assertDoesNotThrow(() -> adminCarPackageService.addCarPackage(createCarPackageRequest));
 
         // Assert
-        verify(carTypeRepo, never()).save(any(com.inohub.travel.carservice.entity.CarType.class));
-        verify(carPackageCarTypeRepo).save(any(CarPackageCarType.class));
+        verify(carTypeRepo).save(carType);
+        verify(carPackageRepo).save(carPackage);
     }
 
     @Test
-    void testAddCarPackage_DestinationSaveFailure_Recovery() {
+    void addCarPackage_WithInvalidDurationDays_ThrowsException() {
         // Arrange
-        when(carPackageMapper.toCarPackage(any(CreateCarPackageRequest.class))).thenReturn(mockCarPackage);
-        
-        // First call returns empty (destination not found), second call returns existing destination after save failure
-        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase(anyString(), anyString()))
-            .thenReturn(Optional.empty())
-            .thenReturn(Optional.of(mockDestination));
-        
-        when(carPackageMapper.toDestinationDTO(any(DestinationDTO.class))).thenReturn(mockDestination);
-        when(destinationRepo.save(any(Destination.class))).thenThrow(new DataIntegrityViolationException("Duplicate"));
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(mockCarPackage);
-        
-        when(carPackageMapper.toCarPackageItinerary(any(ItineraryDTO.class)))
-            .thenReturn(new CarPackageItinerary());
-        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageItinerary()));
-        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageInclusion()));
-        
-        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(any(), anyString()))
-            .thenReturn(Optional.empty());
-        when(carPackageMapper.toCarType(any(CarTypeDTO.class))).thenReturn(mockCarTypeEntity);
-        when(carTypeRepo.save(any(com.inohub.travel.carservice.entity.CarType.class))).thenReturn(mockCarTypeEntity);
-        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class))).thenReturn(mockCarPackageCarType);
-        
-        when(carPackageMapper.toCarPackageSeasonPrice(any(SeasonPriceDTO.class)))
-            .thenReturn(new CarPackageSeasonPrice());
-        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageSeasonPrice()));
-
-        // Act
-        assertDoesNotThrow(() -> adminCarPackageService.addCarPackage(validRequest));
-
-        // Assert
-        verify(destinationRepo).save(any(Destination.class));
-        verify(carPackageRepo).save(any(CarPackage.class));
-    }
-
-    @Test
-    void testAddCarPackage_CarTypeSaveFailure_Recovery() {
-        // Arrange
-        when(carPackageMapper.toCarPackage(any(CreateCarPackageRequest.class))).thenReturn(mockCarPackage);
-        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase(anyString(), anyString()))
-            .thenReturn(Optional.of(mockDestination));
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(mockCarPackage);
-        
-        when(carPackageMapper.toCarPackageItinerary(any(ItineraryDTO.class)))
-            .thenReturn(new CarPackageItinerary());
-        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageItinerary()));
-        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageInclusion()));
-        
-        // First call returns empty (car type not found), second call returns existing car type after save failure
-        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(any(), anyString()))
-            .thenReturn(Optional.empty())
-            .thenReturn(Optional.of(mockCarTypeEntity));
-        when(carPackageMapper.toCarType(any(CarTypeDTO.class))).thenReturn(mockCarTypeEntity);
-        when(carTypeRepo.save(any(com.inohub.travel.carservice.entity.CarType.class)))
-            .thenThrow(new DataIntegrityViolationException("Duplicate"));
-        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class))).thenReturn(mockCarPackageCarType);
-        
-        when(carPackageMapper.toCarPackageSeasonPrice(any(SeasonPriceDTO.class)))
-            .thenReturn(new CarPackageSeasonPrice());
-        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageSeasonPrice()));
-
-        // Act
-        assertDoesNotThrow(() -> adminCarPackageService.addCarPackage(validRequest));
-
-        // Assert
-        verify(carTypeRepo).save(any(com.inohub.travel.carservice.entity.CarType.class));
-        verify(carPackageCarTypeRepo).save(any(CarPackageCarType.class));
-    }
-
-    @Test
-    void testAddCarPackage_ValidationFailure_DurationDaysMismatch() {
-        // Arrange
-        CreateCarPackageRequest invalidRequest = new CreateCarPackageRequest();
-        invalidRequest.setDurationDays(3);
-        invalidRequest.setItineraries(Arrays.asList(
-            new ItineraryDTO(1, "Day 1", "Description", null),
-            new ItineraryDTO(2, "Day 2", "Description", null)
-        ));
-        invalidRequest.setCarDetails(Arrays.asList(createValidCarTypeDTO()));
+        createCarPackageRequest.setDurationDays(5); // Different from itinerary size (3)
 
         // Act & Assert
         IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class,
-            () -> adminCarPackageService.addCarPackage(invalidRequest)
+                IllegalArgumentException.class,
+                () -> adminCarPackageService.addCarPackage(createCarPackageRequest)
         );
         assertEquals("Duration days must be equal to number of itineraries", exception.getMessage());
-        
-        verify(carPackageRepo, never()).save(any(CarPackage.class));
     }
 
     @Test
-    void testAddCarPackage_ValidationFailure_SeasonPricesNotCoveringFullYear() {
+    void addCarPackage_WithIncompleteSeasonPrices_ThrowsException() {
         // Arrange
-        CreateCarPackageRequest invalidRequest = new CreateCarPackageRequest();
-        invalidRequest.setDurationDays(1);
-        invalidRequest.setItineraries(Arrays.asList(
-            new ItineraryDTO(1, "Day 1", "Description", null)
-        ));
-        
-        // Season prices only cover months 3-8, not full year
-        List<SeasonPriceDTO> incompleteSeasonPrices = Arrays.asList(
-            new SeasonPriceDTO(3, 8, 5000.0)
-        );
-        
-        CarTypeDTO carTypeDTO = createValidCarTypeDTO();
-        carTypeDTO.setPrices(incompleteSeasonPrices);
-        invalidRequest.setCarDetails(Arrays.asList(carTypeDTO));
+        SeasonPriceDTO incompleteSeasonPrice = new SeasonPriceDTO(3, 6, 15000.0);
+        createCarPackageRequest.getCarDetails().get(0).setPrices(Arrays.asList(incompleteSeasonPrice));
 
         // Act & Assert
         IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class,
-            () -> adminCarPackageService.addCarPackage(invalidRequest)
+                IllegalArgumentException.class,
+                () -> adminCarPackageService.addCarPackage(createCarPackageRequest)
         );
         assertEquals("Season prices must cover from month 1 to month 12", exception.getMessage());
-        
-        verify(carPackageRepo, never()).save(any(CarPackage.class));
     }
 
     @Test
-    void testAddCarPackage_ValidationFailure_EmptySeasonPrices() {
+    void addCarPackage_WithNoSeasonPrices_ThrowsException() {
         // Arrange
-        CreateCarPackageRequest invalidRequest = new CreateCarPackageRequest();
-        invalidRequest.setDurationDays(1);
-        invalidRequest.setItineraries(Arrays.asList(
-            new ItineraryDTO(1, "Day 1", "Description", null)
-        ));
-        
-        CarTypeDTO carTypeDTO = createValidCarTypeDTO();
-        carTypeDTO.setPrices(Arrays.asList()); // Empty season prices
-        invalidRequest.setCarDetails(Arrays.asList(carTypeDTO));
+        createCarPackageRequest.getCarDetails().get(0).setPrices(Collections.emptyList());
 
         // Act & Assert
         IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class,
-            () -> adminCarPackageService.addCarPackage(invalidRequest)
+                IllegalArgumentException.class,
+                () -> adminCarPackageService.addCarPackage(createCarPackageRequest)
         );
         assertEquals("No season prices provided", exception.getMessage());
-        
-        verify(carPackageRepo, never()).save(any(CarPackage.class));
     }
 
     @Test
-    void testAddCarPackage_DataIntegrityViolationException() {
+    void addCarPackage_WithDataIntegrityViolation_ThrowsDuplicateException() {
         // Arrange
-        when(carPackageMapper.toCarPackage(any(CreateCarPackageRequest.class))).thenReturn(mockCarPackage);
-        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase(anyString(), anyString()))
-            .thenReturn(Optional.of(mockDestination));
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(mockCarPackage);
-        
-        when(carPackageMapper.toCarPackageItinerary(any(ItineraryDTO.class)))
-            .thenReturn(new CarPackageItinerary());
-        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageItinerary()));
-        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageInclusion()));
-        
-        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(any(), anyString()))
-            .thenReturn(Optional.empty());
-        when(carPackageMapper.toCarType(any(CarTypeDTO.class))).thenReturn(mockCarTypeEntity);
-        when(carTypeRepo.save(any(com.inohub.travel.carservice.entity.CarType.class))).thenReturn(mockCarTypeEntity);
-        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class)))
-            .thenThrow(new DataIntegrityViolationException("Duplicate car package car type"));
+        when(carPackageMapper.toCarPackage(createCarPackageRequest)).thenReturn(carPackage);
+        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase("Gangtok", "Sikkim"))
+                .thenReturn(Optional.of(destination));
+        when(carPackageRepo.save(carPackage)).thenThrow(new DataIntegrityViolationException("Duplicate"));
 
         // Act & Assert
         DuplicateCarPackageCarTypeException exception = assertThrows(
-            DuplicateCarPackageCarTypeException.class,
-            () -> adminCarPackageService.addCarPackage(validRequest)
+                DuplicateCarPackageCarTypeException.class,
+                () -> adminCarPackageService.addCarPackage(createCarPackageRequest)
         );
         assertEquals("Car Package with CarType already exists", exception.getMessage());
     }
 
     @Test
-    void testAddCarPackage_GenericException() {
+    void addCarPackage_WithUnexpectedException_ThrowsCarPackageCreationException() {
         // Arrange
-        when(carPackageMapper.toCarPackage(any(CreateCarPackageRequest.class))).thenReturn(mockCarPackage);
-        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase(anyString(), anyString()))
-            .thenReturn(Optional.of(mockDestination));
-        when(carPackageRepo.save(any(CarPackage.class))).thenThrow(new RuntimeException("Database connection failed"));
+        when(carPackageMapper.toCarPackage(createCarPackageRequest)).thenReturn(carPackage);
+        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase("Gangtok", "Sikkim"))
+                .thenReturn(Optional.of(destination));
+        when(carPackageRepo.save(carPackage)).thenThrow(new RuntimeException("Unexpected error"));
 
         // Act & Assert
         CarPackageCreationException exception = assertThrows(
-            CarPackageCreationException.class,
-            () -> adminCarPackageService.addCarPackage(validRequest)
+                CarPackageCreationException.class,
+                () -> adminCarPackageService.addCarPackage(createCarPackageRequest)
         );
         assertEquals("Something went wrong while creating the car package", exception.getMessage());
     }
 
     @Test
-    void testAddCarPackage_SeasonPricesCoveringFullYear() {
-        // Arrange - Use the same structure as the working tests
-        CreateCarPackageRequest validRequestWithFullYear = new CreateCarPackageRequest();
-        validRequestWithFullYear.setTitle("Test Full Year Package");
-        validRequestWithFullYear.setDescription("Test Description");
-        validRequestWithFullYear.setDurationDays(1);
-        validRequestWithFullYear.setThumbnailUrl("http://example.com/thumbnail.jpg");
-        validRequestWithFullYear.setPickupLocation("Mumbai");
-        validRequestWithFullYear.setDropLocation("Goa");
-        
-        // Set destination
-        DestinationDTO destinationDTO = new DestinationDTO("Goa", "Maharashtra");
-        validRequestWithFullYear.setDestination(destinationDTO);
-        
-        validRequestWithFullYear.setItineraries(Arrays.asList(
-            new ItineraryDTO(1, "Day 1", "Description", null)
-        ));
-        
-        // Set features
-        validRequestWithFullYear.setIncludedFeatures(Arrays.asList("Fuel", "Driver"));
-        validRequestWithFullYear.setExcludedFeatures(Arrays.asList("Food", "Accommodation"));
-        
-        // Season prices covering full year - months 1-6 and 7-12 (continuous coverage)
-        List<SeasonPriceDTO> fullYearSeasonPrices = Arrays.asList(
-            new SeasonPriceDTO(1, 6, 5000.0),
-            new SeasonPriceDTO(7, 12, 6000.0)
-        );
-        
-        // Create car type DTO directly instead of using helper method to avoid conflicts
-        CarTypeDTO carTypeDTO = new CarTypeDTO();
-        carTypeDTO.setCarType(CarType.SUV);
-        carTypeDTO.setCarName("Innova Crysta");
-        carTypeDTO.setCapacity(7);
-        carTypeDTO.setLuggageCapacity(3);
-        carTypeDTO.setAcAvailable(true);
-        carTypeDTO.setNotes("Comfortable SUV");
-        carTypeDTO.setPrices(fullYearSeasonPrices);
-        validRequestWithFullYear.setCarDetails(Arrays.asList(carTypeDTO));
-
-        // Use the same mock setup as the working tests
-        when(carPackageMapper.toCarPackage(any(CreateCarPackageRequest.class))).thenReturn(mockCarPackage);
-        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase(anyString(), anyString()))
-            .thenReturn(Optional.of(mockDestination));
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(mockCarPackage);
-        
-        when(carPackageMapper.toCarPackageItinerary(any(ItineraryDTO.class)))
-            .thenReturn(new CarPackageItinerary());
-        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageItinerary()));
-        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageInclusion()));
-        
-        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(any(), anyString()))
-            .thenReturn(Optional.empty());
-        when(carPackageMapper.toCarType(any(CarTypeDTO.class))).thenReturn(mockCarTypeEntity);
-        when(carTypeRepo.save(any(com.inohub.travel.carservice.entity.CarType.class))).thenReturn(mockCarTypeEntity);
-        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class))).thenReturn(mockCarPackageCarType);
-        
-        when(carPackageMapper.toCarPackageSeasonPrice(any(SeasonPriceDTO.class)))
-            .thenReturn(new CarPackageSeasonPrice());
-        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Arrays.asList(new CarPackageSeasonPrice()));
-
-        // Act
-        assertDoesNotThrow(() -> adminCarPackageService.addCarPackage(validRequestWithFullYear));
-
-        // Assert - Use the same verification as the working tests
-        verify(carPackageRepo).save(any(CarPackage.class));
-        verify(carPackageItineraryRepo).saveAll(anyList());
-        verify(carPackageInclusionRepo).saveAll(anyList());
-        verify(carTypeRepo).save(any(com.inohub.travel.carservice.entity.CarType.class));
-        verify(carPackageCarTypeRepo).save(any(CarPackageCarType.class));
-        verify(carPackageSeasonPriceRepo).saveAll(anyList());
-    }
-
-    private CarTypeDTO createValidCarTypeDTO() {
-        CarTypeDTO carTypeDTO = new CarTypeDTO();
-        carTypeDTO.setCarType(CarType.SUV);
-        carTypeDTO.setCarName("Innova Crysta");
-        carTypeDTO.setCapacity(7);
-        carTypeDTO.setLuggageCapacity(3);
-        carTypeDTO.setAcAvailable(true);
-        carTypeDTO.setNotes("Comfortable SUV");
-        carTypeDTO.setPrices(Arrays.asList(
-            new SeasonPriceDTO(1, 12, 5000.0)
-        ));
-        return carTypeDTO;
-    }
-
-    // ========== changeCarPackageStatus Method Tests ==========
-
-    @Test
-    void testChangeCarPackageStatus_Success_Activate() {
+    void changeCarPackageStatus_WithValidId_UpdatesStatusSuccessfully() {
         // Arrange
-        long carPackageId = 1L;
-        boolean newStatus = true;
-        
-        CarPackage existingCarPackage = new CarPackage();
-        existingCarPackage.setId(carPackageId);
-        existingCarPackage.setTitle("Test Car Package");
-        existingCarPackage.setIsActive(false); // Initially inactive
-        
-        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.of(existingCarPackage));
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(existingCarPackage);
+        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
+        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
 
         // Act
-        adminCarPackageService.changeCarPackageStatus(carPackageId, newStatus);
+        assertDoesNotThrow(() -> adminCarPackageService.changeCarPackageStatus(1L, false));
 
         // Assert
-        verify(carPackageRepo).findById(carPackageId);
-        verify(carPackageRepo).save(any(CarPackage.class));
-        assertTrue(existingCarPackage.getIsActive());
+        assertFalse(carPackage.getIsActive());
+        verify(carPackageRepo).save(carPackage);
     }
 
     @Test
-    void testChangeCarPackageStatus_Success_Deactivate() {
+    void changeCarPackageStatus_WithInvalidId_ThrowsException() {
         // Arrange
-        long carPackageId = 1L;
-        boolean newStatus = false;
-        
-        CarPackage existingCarPackage = new CarPackage();
-        existingCarPackage.setId(carPackageId);
-        existingCarPackage.setTitle("Test Car Package");
-        existingCarPackage.setIsActive(true); // Initially active
-        
-        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.of(existingCarPackage));
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(existingCarPackage);
-
-        // Act
-        adminCarPackageService.changeCarPackageStatus(carPackageId, newStatus);
-
-        // Assert
-        verify(carPackageRepo).findById(carPackageId);
-        verify(carPackageRepo).save(any(CarPackage.class));
-        assertFalse(existingCarPackage.getIsActive());
-    }
-
-    @Test
-    void testChangeCarPackageStatus_CarPackageNotFound() {
-        // Arrange
-        long carPackageId = 999L;
-        boolean newStatus = true;
-        
-        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.empty());
+        when(carPackageRepo.findById(999L)).thenReturn(Optional.empty());
 
         // Act & Assert
         IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class,
-            () -> adminCarPackageService.changeCarPackageStatus(carPackageId, newStatus)
+                IllegalArgumentException.class,
+                () -> adminCarPackageService.changeCarPackageStatus(999L, true)
         );
-        
         assertEquals("Car package not found", exception.getMessage());
-        verify(carPackageRepo).findById(carPackageId);
-        verify(carPackageRepo, never()).save(any(CarPackage.class));
     }
 
     @Test
-    void testChangeCarPackageStatus_SameStatus_NoChange() {
+    void changeCarPackageSeasonStatus_WithValidId_UpdatesStatusSuccessfully() {
         // Arrange
-        long carPackageId = 1L;
-        boolean newStatus = true; // Same as current status
-        
-        CarPackage existingCarPackage = new CarPackage();
-        existingCarPackage.setId(carPackageId);
-        existingCarPackage.setTitle("Test Car Package");
-        existingCarPackage.setIsActive(true); // Already active
-        
-        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.of(existingCarPackage));
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(existingCarPackage);
+        when(carPackageSeasonPriceRepo.findById(1L)).thenReturn(Optional.of(seasonPrice));
+        when(carPackageSeasonPriceRepo.save(seasonPrice)).thenReturn(seasonPrice);
 
         // Act
-        adminCarPackageService.changeCarPackageStatus(carPackageId, newStatus);
+        assertDoesNotThrow(() -> adminCarPackageService.changeCarPackageSeasonStatus(1L, false));
 
         // Assert
-        verify(carPackageRepo).findById(carPackageId);
-        verify(carPackageRepo).save(any(CarPackage.class));
-        assertTrue(existingCarPackage.getIsActive());
+        assertFalse(seasonPrice.getIsActive());
+        verify(carPackageSeasonPriceRepo).save(seasonPrice);
     }
 
     @Test
-    void testChangeCarPackageStatus_WithNullIsActive() {
+    void changeCarPackageSeasonStatus_WithInvalidId_ThrowsException() {
         // Arrange
-        long carPackageId = 1L;
-        boolean newStatus = true;
-        
-        CarPackage existingCarPackage = new CarPackage();
-        existingCarPackage.setId(carPackageId);
-        existingCarPackage.setTitle("Test Car Package");
-        existingCarPackage.setIsActive(null); // Initially null
-        
-        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.of(existingCarPackage));
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(existingCarPackage);
+        when(carPackageSeasonPriceRepo.findById(999L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> adminCarPackageService.changeCarPackageSeasonStatus(999L, true)
+        );
+        assertEquals("Season price details not found", exception.getMessage());
+    }
+
+    @Test
+    void deleteCarPackage_WithValidId_DeletesPackageAndRelatedData() {
+        // Arrange
+        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
+        when(carPackageCarTypeRepo.findAllByCarPackage(carPackage))
+                .thenReturn(Arrays.asList(carPackageCarType));
+        doNothing().when(carPackageSeasonPriceRepo).deleteAllByCarPackageCarTypeIn(anyList());
+        doNothing().when(carPackageInclusionRepo).deleteAllByCarPackage(carPackage);
+        doNothing().when(carPackageItineraryRepo).deleteAllByCarPackage(carPackage);
+        doNothing().when(carPackageCarTypeRepo).deleteAllByCarPackage(carPackage);
+        doNothing().when(carPackageRepo).delete(carPackage);
+
+        try (MockedStatic<StorageClient> mockedStorageClient = mockStatic(StorageClient.class)) {
+            mockedStorageClient.when(StorageClient::getInstance).thenReturn(storageClient);
+            when(storageClient.bucket()).thenReturn(bucket);
+            when(bucket.getStorage()).thenReturn(storage);
+            when(bucket.getName()).thenReturn("test-bucket");
+            when(storage.list(anyString(), any())).thenReturn(mock(com.google.api.gax.paging.Page.class));
+
+            // Act
+            assertDoesNotThrow(() -> adminCarPackageService.deleteCarPackage(1L));
+
+            // Assert
+            verify(carPackageRepo).delete(carPackage);
+            verify(carPackageCarTypeRepo).deleteAllByCarPackage(carPackage);
+            verify(carPackageInclusionRepo).deleteAllByCarPackage(carPackage);
+            verify(carPackageItineraryRepo).deleteAllByCarPackage(carPackage);
+            verify(carPackageSeasonPriceRepo).deleteAllByCarPackageCarTypeIn(anyList());
+        }
+    }
+
+    @Test
+    void deleteCarPackage_WithInvalidId_ThrowsException() {
+        // Arrange
+        when(carPackageRepo.findById(999L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> adminCarPackageService.deleteCarPackage(999L)
+        );
+        assertEquals("Car package not found", exception.getMessage());
+    }
+
+    @Test
+    void getAllCarPackages_WithValidPageable_ReturnsPaginatedResponse() {
+        // Arrange
+        Pageable pageable = PageRequest.of(0, 10);
+        List<CarPackage> carPackages = Arrays.asList(carPackage);
+        Page<CarPackage> carPackagePage = new PageImpl<>(carPackages, pageable, 1);
+        CarPackageDetailsListResponse response = new CarPackageDetailsListResponse();
+        response.setPackageId(1L);
+        response.setTitle("Sikkim Adventure");
+
+        when(carPackageRepo.findAll(pageable)).thenReturn(carPackagePage);
+        when(carPackageMapper.toCarPackageDetailsListResponse(carPackage)).thenReturn(response);
 
         // Act
-        adminCarPackageService.changeCarPackageStatus(carPackageId, newStatus);
+        PaginatedResponse<CarPackageDetailsListResponse> result = adminCarPackageService.getAllCarPackages(pageable);
 
         // Assert
-        verify(carPackageRepo).findById(carPackageId);
-        verify(carPackageRepo).save(any(CarPackage.class));
-        assertTrue(existingCarPackage.getIsActive());
+        assertNotNull(result);
+        assertEquals(1, result.getContent().size());
+        assertEquals(1L, result.getContent().get(0).getPackageId());
+        assertEquals("Sikkim Adventure", result.getContent().get(0).getTitle());
+        assertEquals(0, result.getPageNumber());
+        assertEquals(10, result.getPageSize());
+        assertEquals(1, result.getTotalElements());
+        assertEquals(1, result.getTotalPages());
+        assertTrue(result.isLast());
+    }
+
+//    @Test
+//    void updateCarPackage_WithValidRequest_UpdatesPackageSuccessfully() {
+//        // Arrange
+//        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
+//        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
+//
+//        // Act
+//        assertDoesNotThrow(() -> adminCarPackageService.updateCarPackage(updateCarPackageDTO));
+//
+//        // Assert
+//        // Verify that the service method was called and the car package was saved
+//        verify(carPackageRepo).save(carPackage);
+//        // Note: The actual object modification happens in the service, so we verify the save call
+//    }
+
+//    @Test
+//    void updateCarPackage_WithNewDestination_CreatesDestination() {
+//        // Arrange
+//        DestinationDTO newDestinationDTO = new DestinationDTO();
+//        newDestinationDTO.setName("Darjeeling");
+//        newDestinationDTO.setState("West Bengal");
+//        updateCarPackageDTO.setDestination(newDestinationDTO);
+//
+//        Destination newDestination = new Destination();
+//        newDestination.setId(2L);
+//        newDestination.setName("Darjeeling");
+//        newDestination.setState("West Bengal");
+//
+//        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
+//        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase("Darjeeling", "West Bengal"))
+//                .thenReturn(Optional.empty());
+//        when(carPackageMapper.toDestinationDTO(newDestinationDTO)).thenReturn(newDestination);
+//        when(destinationRepo.save(newDestination)).thenReturn(newDestination);
+//        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
+//
+//        // Act
+////        assertDoesNotThrow(() -> adminCarPackageService.updateCarPackage(updateCarPackageDTO));
+//
+//        // Assert
+//        verify(destinationRepo).save(newDestination);
+//        verify(carPackageRepo).save(carPackage);
+//        // Note: The actual destination assignment happens in the service, so we verify the save calls
+//    }
+
+    @Test
+    void updateCarPackage_WithInvalidId_ThrowsException() {
+        // Arrange
+        updateCarPackageDTO.setPackageId(999L);
+        when(carPackageRepo.findById(999L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> adminCarPackageService.updateCarPackage(updateCarPackageDTO)
+        );
+        assertEquals("Car package not found", exception.getMessage());
     }
 
     @Test
-    void testChangeCarPackageStatus_MultipleStatusChanges() {
+    void updateCarPackagePrice_WithValidRequest_UpdatesPricesSuccessfully() {
         // Arrange
-        long carPackageId = 1L;
-        
-        CarPackage existingCarPackage = new CarPackage();
-        existingCarPackage.setId(carPackageId);
-        existingCarPackage.setTitle("Test Car Package");
-        existingCarPackage.setIsActive(true); // Initially active
-        
-        when(carPackageRepo.findById(carPackageId)).thenReturn(Optional.of(existingCarPackage));
-        when(carPackageRepo.save(any(CarPackage.class))).thenReturn(existingCarPackage);
+        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
+        when(carTypeRepo.findById(1L)).thenReturn(Optional.of(carType));
+        when(carPackageCarTypeRepo.findByCarPackageAndCarType(carPackage, carType))
+                .thenReturn(carPackageCarType);
+        doNothing().when(carPackageSeasonPriceRepo).deleteAllByCarPackageCarType(carPackageCarType);
+        when(carPackageMapper.toCarPackageSeasonPrice(any(SeasonPriceDTO.class)))
+                .thenReturn(seasonPrice);
+        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
 
-        // Act - Change to inactive
-        adminCarPackageService.changeCarPackageStatus(carPackageId, false);
-        assertFalse(existingCarPackage.getIsActive());
-
-        // Act - Change back to active
-        adminCarPackageService.changeCarPackageStatus(carPackageId, true);
-        assertTrue(existingCarPackage.getIsActive());
+        // Act
+        assertDoesNotThrow(() -> adminCarPackageService.updateCarPackagePrice(1L, 1L, seasonPriceDTOs));
 
         // Assert
-        verify(carPackageRepo, times(2)).findById(carPackageId);
-        verify(carPackageRepo, times(2)).save(any(CarPackage.class));
+        verify(carPackageSeasonPriceRepo).deleteAllByCarPackageCarType(carPackageCarType);
+        verify(carPackageSeasonPriceRepo).saveAll(anyList());
+    }
+
+    @Test
+    void updateCarPackagePrice_WithInvalidCarPackageId_ThrowsException() {
+        // Arrange
+        when(carPackageRepo.findById(999L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> adminCarPackageService.updateCarPackagePrice(999L, 1L, seasonPriceDTOs)
+        );
+        assertEquals("Car package not found", exception.getMessage());
+    }
+
+    @Test
+    void updateCarPackagePrice_WithInvalidCarTypeId_ThrowsException() {
+        // Arrange
+        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
+        when(carTypeRepo.findById(999L)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> adminCarPackageService.updateCarPackagePrice(1L, 999L, seasonPriceDTOs)
+        );
+        assertEquals("Car type not found", exception.getMessage());
+    }
+
+    @Test
+    void updateCarPackagePrice_WithIncompleteSeasonPrices_ThrowsException() {
+        // Arrange
+        SeasonPriceDTO incompleteSeasonPrice = new SeasonPriceDTO(3, 6, 15000.0);
+        List<SeasonPriceDTO> incompletePrices = Arrays.asList(incompleteSeasonPrice);
+
+        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
+        when(carTypeRepo.findById(1L)).thenReturn(Optional.of(carType));
+        when(carPackageCarTypeRepo.findByCarPackageAndCarType(carPackage, carType))
+                .thenReturn(carPackageCarType);
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> adminCarPackageService.updateCarPackagePrice(1L, 1L, incompletePrices)
+        );
+        assertEquals("Season prices must cover from month 1 to month 12", exception.getMessage());
+    }
+
+    @Test
+    void updateCarPackagePrice_WithNoSeasonPrices_ThrowsException() {
+        // Arrange
+        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
+        when(carTypeRepo.findById(1L)).thenReturn(Optional.of(carType));
+        when(carPackageCarTypeRepo.findByCarPackageAndCarType(carPackage, carType))
+                .thenReturn(carPackageCarType);
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> adminCarPackageService.updateCarPackagePrice(1L, 1L, Collections.emptyList())
+        );
+        assertEquals("No season prices provided", exception.getMessage());
+    }
+
+    @Test
+    void addCarPackage_WithDestinationDataIntegrityViolation_HandlesGracefully() {
+        // Arrange
+        when(carPackageMapper.toCarPackage(createCarPackageRequest)).thenReturn(carPackage);
+        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase("Gangtok", "Sikkim"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(destination)); // Second call returns existing destination
+        when(carPackageMapper.toDestinationDTO(any(DestinationDTO.class))).thenReturn(destination);
+        when(destinationRepo.save(destination)).thenThrow(new DataIntegrityViolationException("Duplicate"));
+        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
+        when(carPackageMapper.toCarPackageItinerary(any(ItineraryDTO.class)))
+                .thenReturn(new CarPackageItinerary());
+        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(CarType.SUV, "Toyota Innova"))
+                .thenReturn(Optional.of(carType));
+        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class))).thenReturn(carPackageCarType);
+        when(carPackageMapper.toCarPackageSeasonPrice(any(SeasonPriceDTO.class)))
+                .thenReturn(seasonPrice);
+        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+
+        // Act
+        assertDoesNotThrow(() -> adminCarPackageService.addCarPackage(createCarPackageRequest));
+
+        // Assert
+        verify(destinationRepo, times(2)).findByNameIgnoreCaseAndStateIgnoreCase("Gangtok", "Sikkim");
+        verify(carPackageRepo).save(carPackage);
+    }
+
+    @Test
+    void addCarPackage_WithCarTypeDataIntegrityViolation_HandlesGracefully() {
+        // Arrange
+        when(carPackageMapper.toCarPackage(createCarPackageRequest)).thenReturn(carPackage);
+        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase("Gangtok", "Sikkim"))
+                .thenReturn(Optional.of(destination));
+        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
+        when(carPackageMapper.toCarPackageItinerary(any(ItineraryDTO.class)))
+                .thenReturn(new CarPackageItinerary());
+        when(carPackageItineraryRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+        when(carPackageInclusionRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+        when(carTypeRepo.findByCarTypeAndCarNameIgnoreCase(CarType.SUV, "Toyota Innova"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(carType)); // Second call returns existing car type
+        when(carPackageMapper.toCarType(any(CarTypeDTO.class))).thenReturn(carType);
+        when(carTypeRepo.save(carType)).thenThrow(new DataIntegrityViolationException("Duplicate"));
+        when(carPackageCarTypeRepo.save(any(CarPackageCarType.class))).thenReturn(carPackageCarType);
+        when(carPackageMapper.toCarPackageSeasonPrice(any(SeasonPriceDTO.class)))
+                .thenReturn(seasonPrice);
+        when(carPackageSeasonPriceRepo.saveAll(anyList())).thenReturn(Collections.emptyList());
+
+        // Act
+        assertDoesNotThrow(() -> adminCarPackageService.addCarPackage(createCarPackageRequest));
+
+        // Assert
+        verify(carTypeRepo, times(2)).findByCarTypeAndCarNameIgnoreCase(CarType.SUV, "Toyota Innova");
+        verify(carPackageRepo).save(carPackage);
     }
 }

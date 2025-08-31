@@ -8,6 +8,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class PackageInclusionResponse {
-    private long inclusionId;
+    private Long inclusionId;
     private String description;
 }

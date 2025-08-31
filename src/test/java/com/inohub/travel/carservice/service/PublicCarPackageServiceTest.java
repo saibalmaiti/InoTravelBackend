@@ -293,7 +293,7 @@ class PublicCarPackageServiceTest {
         when(carPackageItineraryRepo.findAllByCarPackage(carPackage)).thenReturn(itineraries);
         when(carPackageInclusionRepo.findAllByCarPackage(carPackage)).thenReturn(inclusions);
         when(carPackageCarTypeRepo.findAllByCarPackage(carPackage)).thenReturn(carTypes);
-        when(carPackageSeasonPriceRepo.findAllByCarPackageCarTypeAndIsActiveTrue(carPackageCarType)).thenReturn(seasonPrices);
+        when(carPackageSeasonPriceRepo.findAllByCarPackageCarType(carPackageCarType)).thenReturn(seasonPrices);
 
         // Mock mapper responses
         when(carPackageMapper.toPackageInclusionResponse(includedFeature)).thenReturn(
@@ -317,7 +317,7 @@ class PublicCarPackageServiceTest {
         when(carPackageMapper.toCarDetailsResponse(carType)).thenReturn(carDetailsResponse);
         
         when(carPackageMapper.toSeasonPriceResponse(seasonPrice)).thenReturn(
-            new SeasonPriceResponse(1L, 1, 3, 15000.0)
+            new SeasonPriceResponse(1L, 1, 3, 15000.0, true)
         );
 
         // Act
@@ -341,7 +341,7 @@ class PublicCarPackageServiceTest {
         verify(carPackageItineraryRepo).findAllByCarPackage(carPackage);
         verify(carPackageInclusionRepo).findAllByCarPackage(carPackage);
         verify(carPackageCarTypeRepo).findAllByCarPackage(carPackage);
-        verify(carPackageSeasonPriceRepo).findAllByCarPackageCarTypeAndIsActiveTrue(carPackageCarType);
+        verify(carPackageSeasonPriceRepo).findAllByCarPackageCarType(carPackageCarType);
     }
 
     @Test
@@ -386,7 +386,7 @@ class PublicCarPackageServiceTest {
         verify(carPackageItineraryRepo).findAllByCarPackage(carPackage);
         verify(carPackageInclusionRepo).findAllByCarPackage(carPackage);
         verify(carPackageCarTypeRepo).findAllByCarPackage(carPackage);
-        verify(carPackageSeasonPriceRepo, never()).findAllByCarPackageCarTypeAndIsActiveTrue(any());
+        verify(carPackageSeasonPriceRepo, never()).findAllByCarPackageCarType(any());
     }
 
     @Test
@@ -448,8 +448,8 @@ class PublicCarPackageServiceTest {
         when(carPackageItineraryRepo.findAllByCarPackage(carPackage)).thenReturn(itineraries);
         when(carPackageInclusionRepo.findAllByCarPackage(carPackage)).thenReturn(inclusions);
         when(carPackageCarTypeRepo.findAllByCarPackage(carPackage)).thenReturn(carTypes);
-        when(carPackageSeasonPriceRepo.findAllByCarPackageCarTypeAndIsActiveTrue(carPackageCarType)).thenReturn(seasonPrices);
-        when(carPackageSeasonPriceRepo.findAllByCarPackageCarTypeAndIsActiveTrue(carPackageCarType2)).thenReturn(Collections.emptyList());
+        when(carPackageSeasonPriceRepo.findAllByCarPackageCarType(carPackageCarType)).thenReturn(seasonPrices);
+        when(carPackageSeasonPriceRepo.findAllByCarPackageCarType(carPackageCarType2)).thenReturn(Collections.emptyList());
 
         CarDetailsResponse carDetailsResponse1 = new CarDetailsResponse();
         carDetailsResponse1.setCarId(1L);
@@ -473,7 +473,7 @@ class PublicCarPackageServiceTest {
         when(carPackageMapper.toCarDetailsResponse(carType2)).thenReturn(carDetailsResponse2);
         
         when(carPackageMapper.toSeasonPriceResponse(seasonPrice)).thenReturn(
-            new SeasonPriceResponse(1L, 1, 3, 15000.0)
+            new SeasonPriceResponse(1L, 1, 3, 15000.0, true)
         );
 
         // Act
@@ -487,7 +487,7 @@ class PublicCarPackageServiceTest {
     }
 
     @Test
-    void getCarPackageDetails_WithInactiveSeasonPrices_FiltersCorrectly() {
+    void getCarPackageDetails_WithAllSeasonPrices_IncludesAllPrices() {
         // Arrange
         Long packageId = 1L;
         List<CarPackageItinerary> itineraries = Collections.emptyList();
@@ -508,7 +508,7 @@ class PublicCarPackageServiceTest {
         when(carPackageItineraryRepo.findAllByCarPackage(carPackage)).thenReturn(itineraries);
         when(carPackageInclusionRepo.findAllByCarPackage(carPackage)).thenReturn(inclusions);
         when(carPackageCarTypeRepo.findAllByCarPackage(carPackage)).thenReturn(carTypes);
-        when(carPackageSeasonPriceRepo.findAllByCarPackageCarTypeAndIsActiveTrue(carPackageCarType)).thenReturn(seasonPrices);
+        when(carPackageSeasonPriceRepo.findAllByCarPackageCarType(carPackageCarType)).thenReturn(seasonPrices);
 
         CarDetailsResponse carDetailsResponse = new CarDetailsResponse();
         carDetailsResponse.setCarId(1L);
@@ -522,10 +522,10 @@ class PublicCarPackageServiceTest {
         when(carPackageMapper.toCarDetailsResponse(carType)).thenReturn(carDetailsResponse);
         
         when(carPackageMapper.toSeasonPriceResponse(seasonPrice)).thenReturn(
-            new SeasonPriceResponse(1L, 1, 3, 15000.0)
+            new SeasonPriceResponse(1L, 1, 3, 15000.0, true)
         );
         when(carPackageMapper.toSeasonPriceResponse(inactivePrice)).thenReturn(
-            new SeasonPriceResponse(2L, 4, 6, 12000.0)
+            new SeasonPriceResponse(2L, 4, 6, 12000.0, false)
         );
 
         // Act
@@ -535,7 +535,7 @@ class PublicCarPackageServiceTest {
         assertNotNull(result);
         assertEquals(1, result.getCarDetails().size());
         assertEquals(2, result.getCarDetails().get(0).getCarPrices().size());
-        // Both active and inactive prices should be included since we're filtering by isActive=True in the query
+        // Both active and inactive prices should be included since we're no longer filtering by isActive status
         assertEquals(1, result.getCarDetails().get(0).getCarPrices().get(0).getStartMonth());
         assertEquals(4, result.getCarDetails().get(0).getCarPrices().get(1).getStartMonth());
     }

@@ -10,4 +10,6 @@ import java.util.List;
 @Repository
 public interface CarPackageItineraryRepo extends JpaRepository<CarPackageItinerary, Long> {
     List<CarPackageItinerary> findAllByCarPackage(CarPackage carPackage);
+
+    void deleteAllByCarPackage(CarPackage carPackage);
 }

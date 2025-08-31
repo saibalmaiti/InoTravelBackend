@@ -49,4 +49,7 @@ public interface CarPackageMapper {
     @Mapping(target = "seasonPriceId", source = "id")
     SeasonPriceResponse toSeasonPriceResponse(CarPackageSeasonPrice carPackageSeasonPrice);
 
+    @Mapping(target = "packageId", source = "id")
+    CarPackageDetailsListResponse toCarPackageDetailsListResponse(CarPackage carPackage);
+
 }
