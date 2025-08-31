@@ -1,13 +1,12 @@
 package com.inohub.travel.carservice.mapper;
 
 import com.inohub.travel.carservice.dto.*;
-import com.inohub.travel.carservice.entity.CarPackage;
-import com.inohub.travel.carservice.entity.CarPackageItinerary;
-import com.inohub.travel.carservice.entity.CarPackageSeasonPrice;
-import com.inohub.travel.carservice.entity.CarType;
+import com.inohub.travel.carservice.entity.*;
 import com.inohub.travel.common.entity.Destination;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+
+import java.util.List;
 
 @Mapper(componentModel = "spring")
 public interface CarPackageMapper {
@@ -36,5 +35,18 @@ public interface CarPackageMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "carPackageCarType", ignore = true)
     CarPackageSeasonPrice toCarPackageSeasonPrice(SeasonPriceDTO seasonPriceDTO);
+
+    @Mapping(target = "itineraryId", source = "id")
+    ItineraryResponse toItineraryResponse(CarPackageItinerary carPackageItinerary);
+
+    @Mapping(target = "inclusionId", source = "id")
+    PackageInclusionResponse toPackageInclusionResponse(CarPackageInclusion carPackageInclusion);
+
+    @Mapping(target = "carPrices", ignore = true)
+    @Mapping(target = "carId", source = "id")
+    CarDetailsResponse toCarDetailsResponse(CarType carType);
+
+    @Mapping(target = "seasonPriceId", source = "id")
+    SeasonPriceResponse toSeasonPriceResponse(CarPackageSeasonPrice carPackageSeasonPrice);
 
 }

@@ -1,13 +1,17 @@
 package com.inohub.travel.carservice.service;
 
+import com.inohub.travel.carservice.dto.CarDetailsResponse;
+import com.inohub.travel.carservice.dto.CarPackageDetailsResponse;
 import com.inohub.travel.carservice.dto.CarPackageSearchResponse;
+import com.inohub.travel.carservice.dto.SeasonPriceResponse;
+import com.inohub.travel.carservice.entity.*;
 import com.inohub.travel.carservice.enums.CarType;
-import com.inohub.travel.carservice.repo.CarPackageCarTypeRepo;
-import com.inohub.travel.carservice.repo.CarPackageRepo;
-import com.inohub.travel.carservice.repo.CarPackageSeasonPriceRepo;
-import com.inohub.travel.carservice.repo.CarTypeRepo;
+import com.inohub.travel.carservice.enums.InclusionType;
+import com.inohub.travel.carservice.mapper.CarPackageMapper;
+import com.inohub.travel.carservice.repo.*;
 import com.inohub.travel.common.entity.Destination;
 import com.inohub.travel.common.repo.DestinationRepo;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,9 +24,12 @@ import java.util.List;
 public class PublicCarPackageService {
     private final DestinationRepo destinationRepo;
     private final CarPackageRepo carPackageRepo;
+    private final CarPackageItineraryRepo carPackageItineraryRepo;
+    private final CarPackageInclusionRepo carPackageInclusionRepo;
     private final CarPackageCarTypeRepo carPackageCarTypeRepo;
     private final CarPackageSeasonPriceRepo carPackageSeasonPriceRepo;
     private final CarTypeRepo carTypeRepo;
+    private final CarPackageMapper carPackageMapper;
 
     public List<String> getDestinations() {
         List<String> destinations = destinationRepo.findAll().stream()
@@ -41,5 +48,34 @@ public class PublicCarPackageService {
         log.info("Searching for destinations:{} in month: {}, duration: {}, cars: {}", destinations, month, duration, carTypes);
         return carPackageRepo.searchCarPackages(destinations, month, duration, carTypes);
 
+    }
+
+    @Transactional
+    public CarPackageDetailsResponse getCarPackageDetails(Long id) {
+        CarPackage carPackage = carPackageRepo.findById(id).orElseThrow(()-> new IllegalArgumentException("Package Doesn't exists"));
+        List<CarPackageItinerary> carPackageItineraries = carPackageItineraryRepo.findAllByCarPackage(carPackage);
+        List<CarPackageInclusion> carPackageInclusions = carPackageInclusionRepo.findAllByCarPackage(carPackage);
+        List<CarPackageCarType>  carPackageCarTypes = carPackageCarTypeRepo.findAllByCarPackage(carPackage);
+        //creating the response
+        CarPackageDetailsResponse carPackageDetailsResponse = new CarPackageDetailsResponse();
+        carPackageDetailsResponse.setTitle(carPackage.getTitle());
+        carPackageDetailsResponse.setDescription(carPackage.getDescription());
+        carPackageDetailsResponse.setDurationDays(carPackage.getDurationDays());
+        carPackageDetailsResponse.setThumbnailUrl(carPackage.getThumbnailUrl());
+        carPackageDetailsResponse.setPickupLocation(carPackage.getPickupLocation());
+        carPackageDetailsResponse.setDropLocation(carPackage.getDropLocation());
+        carPackageDetailsResponse.setDestination(carPackage.getDestination());
+        carPackageDetailsResponse.setIncludedFeatures(carPackageInclusions.stream().filter(cp-> cp.getType()== InclusionType.INCLUDED).map(carPackageMapper::toPackageInclusionResponse).toList());
+        carPackageDetailsResponse.setExcludedFeatures(carPackageInclusions.stream().filter(cp-> cp.getType()== InclusionType.EXCLUDED).map(carPackageMapper::toPackageInclusionResponse).toList());
+        carPackageDetailsResponse.setItineraries(carPackageItineraries.stream().map(carPackageMapper::toItineraryResponse).toList());
+        carPackageDetailsResponse.setCarDetails(carPackageCarTypes.stream().map(carPackageCarType -> {
+            CarDetailsResponse carDetailsResponse = carPackageMapper.toCarDetailsResponse(carPackageCarType.getCarType());
+            List<CarPackageSeasonPrice> carPackageSeasonPrices = carPackageSeasonPriceRepo.findAllByCarPackageCarTypeAndIsActiveTrue(carPackageCarType);
+            List<SeasonPriceResponse> seasonPriceResponses = carPackageSeasonPrices.stream().map(carPackageMapper::toSeasonPriceResponse).toList();
+            carDetailsResponse.setCarPrices(seasonPriceResponses);
+            return carDetailsResponse;
+        }).toList());
+
+        return carPackageDetailsResponse;
     }
 }

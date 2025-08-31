@@ -1,15 +1,13 @@
 package com.inohub.travel.carservice.controller;
 
+import com.inohub.travel.carservice.dto.CarPackageDetailsResponse;
 import com.inohub.travel.carservice.dto.CarPackageSearchResponse;
 import com.inohub.travel.carservice.enums.CarType;
 import com.inohub.travel.carservice.service.PublicCarPackageService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -30,9 +28,14 @@ public class PublicCarPackageController {
         return ResponseEntity.ok(publicCarPackageService.getStates());
     }
 
-    @GetMapping("/search/package")
+    @GetMapping("/search/car-package")
     public ResponseEntity<List<CarPackageSearchResponse>> searchPackage(@RequestParam String area, @RequestParam Integer month, @RequestParam(required = false) List<CarType> carTypes, @RequestParam(required = false) Integer duration) {
         return ResponseEntity.ok(publicCarPackageService.searchPackage(area, month, carTypes, duration));
+    }
+
+    @GetMapping("/{id}/car-package/details")
+    public ResponseEntity<CarPackageDetailsResponse> getCarPackageDetails(@PathVariable Long id) {
+        return ResponseEntity.ok(publicCarPackageService.getCarPackageDetails(id));
     }
 
 

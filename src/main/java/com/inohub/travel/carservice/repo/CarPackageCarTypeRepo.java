@@ -10,5 +10,5 @@ import java.util.List;
 
 @Repository
 public interface CarPackageCarTypeRepo extends JpaRepository<CarPackageCarType, Long> {
-    List<CarPackageCarType> findAllByCarPackageIn(List<CarPackage> carPackages);
+    List<CarPackageCarType> findAllByCarPackage(CarPackage carPackage);
 }
