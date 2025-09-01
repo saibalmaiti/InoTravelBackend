@@ -18,7 +18,6 @@ import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -211,7 +210,7 @@ public class AdminCarPackageService {
             carPackage.setDestination(destination);
         }
         List<Long> deleteIncludeExcludeIds = new ArrayList<>();
-        if(updateCarPackageDTO.getIncludedFeatures() != null) {
+        if (updateCarPackageDTO.getIncludedFeatures() != null) {
             updateCarPackageDTO.getIncludedFeatures().forEach(featureDTO -> {
                 if (featureDTO.getDescription() == null)
                     deleteIncludeExcludeIds.add(featureDTO.getInclusionId());
@@ -234,7 +233,7 @@ public class AdminCarPackageService {
                 }
             });
         }
-        if(updateCarPackageDTO.getExcludedFeatures() != null) {
+        if (updateCarPackageDTO.getExcludedFeatures() != null) {
             updateCarPackageDTO.getExcludedFeatures().forEach(featureDTO -> {
                 if (featureDTO.getDescription() == null)
                     deleteIncludeExcludeIds.add(featureDTO.getInclusionId());
@@ -259,7 +258,7 @@ public class AdminCarPackageService {
         }
         if (!deleteIncludeExcludeIds.isEmpty())
             carPackageInclusionRepo.deleteAllByIdInBatch(deleteIncludeExcludeIds);
-        if(updateCarPackageDTO.getItineraries() != null) {
+        if (updateCarPackageDTO.getItineraries() != null) {
             updateCarPackageDTO.getItineraries().forEach(itineraryDTO -> {
                 try {
                     CarPackageItinerary carPackageItinerary = carPackageItineraryRepo.findById(itineraryDTO.getItineraryId()).orElseThrow(() -> new IllegalArgumentException("Car package itinerary not found"));
@@ -275,7 +274,7 @@ public class AdminCarPackageService {
                 }
             });
         }
-        if(updateCarPackageDTO.getCarDetails() != null) {
+        if (updateCarPackageDTO.getCarDetails() != null) {
             updateCarPackageDTO.getCarDetails().forEach(carDetailDTO -> {
                 try {
                     CarType existingCarType = carTypeRepo.findById(carDetailDTO.getCarId()).orElseThrow(() -> new IllegalArgumentException("Car type not found"));
@@ -339,5 +338,52 @@ public class AdminCarPackageService {
         }
         List<CarPackageSeasonPrice> carPackageSeasonPrices = updateCarPriceDTOs.stream().map(carPackageMapper::toCarPackageSeasonPrice).toList();
         carPackageSeasonPriceRepo.saveAll(carPackageSeasonPrices);
+    }
+
+    @Transactional
+    public void removeCarFromPackage(Long carPackageId, Long carId) {
+        CarPackage carPackage = carPackageRepo.findById(carPackageId).orElseThrow(() -> new IllegalArgumentException("Car package not found"));
+        CarType carType = carTypeRepo.findById(carId).orElseThrow(() -> new IllegalArgumentException("Car type not found"));
+        CarPackageCarType carPackageCarType = carPackageCarTypeRepo.findByCarPackageAndCarType(carPackage, carType);
+        if (carPackageCarType != null) {
+            carPackageSeasonPriceRepo.deleteAllByCarPackageCarType(carPackageCarType);
+            carPackageCarTypeRepo.deleteById(carPackageCarType.getId());
+        }
+    }
+
+    @Transactional
+    public void addCarToCarPackage(Long carPackageId, @Valid CarTypeDTO carTypeDTO) {
+        try {
+            //validate 12 months price data is present
+            List<SeasonPriceDTO> seasonPriceDTOS = carTypeDTO.getPrices();
+            int startMonth = seasonPriceDTOS.stream().mapToInt(SeasonPriceDTO::getStartMonth).min().orElseThrow(() -> new IllegalArgumentException("No season prices provided"));
+            int endMonth = seasonPriceDTOS.stream().mapToInt(SeasonPriceDTO::getEndMonth).max().orElseThrow(() -> new IllegalArgumentException("No season prices provided"));
+            if (startMonth != 1 || endMonth != 12) {
+                throw new IllegalArgumentException("Season prices must cover from month 1 to month 12");
+            }
+            //getting or creating a car type
+            CarType carType = carTypeRepo.findByCarTypeAndCarNameIgnoreCase(carTypeDTO.getCarType(), carTypeDTO.getCarName()).orElseGet(
+                    () -> {
+                        try {
+                            return carTypeRepo.save(carPackageMapper.toCarType(carTypeDTO));
+                        } catch (DataIntegrityViolationException e) {
+                            return carTypeRepo.findByCarTypeAndCarNameIgnoreCase(carTypeDTO.getCarType(), carTypeDTO.getCarName()).orElseThrow();
+                        }
+                    });
+            CarPackage carPackage = carPackageRepo.findById(carPackageId).orElseThrow(() -> new IllegalArgumentException("Car package not found"));
+            //save car type and car package mapping
+            CarPackageCarType carPackageCarType = new CarPackageCarType();
+            carPackageCarType.setCarPackage(carPackage);
+            carPackageCarType.setCarType(carType);
+            CarPackageCarType savedCarPackageCarType = carPackageCarTypeRepo.save(carPackageCarType);
+            //save price mapping per month
+            List<CarPackageSeasonPrice> carPackageSeasonPrices = carTypeDTO.getPrices().stream().map(carPackageMapper::toCarPackageSeasonPrice).peek(carPackageSeasonPrice -> carPackageSeasonPrice.setCarPackageCarType(savedCarPackageCarType)).toList();
+            carPackageSeasonPriceRepo.saveAll(carPackageSeasonPrices);
+        } catch (IllegalArgumentException e) {
+            log.error("Failed to add new car type to package: {}", e.getMessage());
+            throw e;
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateCarPackageCarTypeException("Car Package with CarType already exists");
+        }
     }
 }

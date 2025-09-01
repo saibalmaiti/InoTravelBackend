@@ -67,6 +67,20 @@ public class AdminCarPackageController {
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
+    @PutMapping("/car-package/add-car/{carPackageId}")
+    public ResponseEntity<?> addCarToCarPackage(@PathVariable Long carPackageId, @RequestParam @Valid CarTypeDTO carTypeDTO) {
+        log.info("Adding New Car to Car Package: {}", carPackageId);
+        adminCarPackageService.addCarToCarPackage(carPackageId, carTypeDTO);
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+
+    @DeleteMapping("/car-package/remove-car/{carPackageId}/{carId}")
+    public ResponseEntity<?> removeCarFromPackage(@PathVariable Long carPackageId, @PathVariable Long carId) {
+        log.info("Removing car: {} from car package: {}", carPackageId, carId);
+        adminCarPackageService.removeCarFromPackage(carPackageId,carId);
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+
 
     @DeleteMapping("/car-package/delete/{id}")
     public ResponseEntity<?> deleteCarPackage(@PathVariable long id) {
