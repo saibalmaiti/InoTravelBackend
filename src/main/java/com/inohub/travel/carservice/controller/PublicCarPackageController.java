@@ -14,7 +14,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/v1/public")
 @RequiredArgsConstructor
-@Tag(name = "Public Car Management Service", description = "APIs for public use to get data")
+@Tag(name = "Public Car Package Service", description = "APIs for public use to get data")
 public class PublicCarPackageController {
     public final PublicCarPackageService publicCarPackageService;
 

@@ -462,49 +462,49 @@ class AdminCarPackageServiceTest {
         assertTrue(result.isLast());
     }
 
-//    @Test
-//    void updateCarPackage_WithValidRequest_UpdatesPackageSuccessfully() {
-//        // Arrange
-//        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
-//        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
-//
-//        // Act
-//        assertDoesNotThrow(() -> adminCarPackageService.updateCarPackage(updateCarPackageDTO));
-//
-//        // Assert
-//        // Verify that the service method was called and the car package was saved
-//        verify(carPackageRepo).save(carPackage);
-//        // Note: The actual object modification happens in the service, so we verify the save call
-//    }
+    @Test
+    void updateCarPackage_WithValidRequest_UpdatesPackageSuccessfully() {
+        // Arrange
+        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
+        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
 
-//    @Test
-//    void updateCarPackage_WithNewDestination_CreatesDestination() {
-//        // Arrange
-//        DestinationDTO newDestinationDTO = new DestinationDTO();
-//        newDestinationDTO.setName("Darjeeling");
-//        newDestinationDTO.setState("West Bengal");
-//        updateCarPackageDTO.setDestination(newDestinationDTO);
-//
-//        Destination newDestination = new Destination();
-//        newDestination.setId(2L);
-//        newDestination.setName("Darjeeling");
-//        newDestination.setState("West Bengal");
-//
-//        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
-//        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase("Darjeeling", "West Bengal"))
-//                .thenReturn(Optional.empty());
-//        when(carPackageMapper.toDestinationDTO(newDestinationDTO)).thenReturn(newDestination);
-//        when(destinationRepo.save(newDestination)).thenReturn(newDestination);
-//        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
-//
-//        // Act
-////        assertDoesNotThrow(() -> adminCarPackageService.updateCarPackage(updateCarPackageDTO));
-//
-//        // Assert
-//        verify(destinationRepo).save(newDestination);
-//        verify(carPackageRepo).save(carPackage);
-//        // Note: The actual destination assignment happens in the service, so we verify the save calls
-//    }
+        // Act
+        assertDoesNotThrow(() -> adminCarPackageService.updateCarPackage(updateCarPackageDTO));
+
+        // Assert
+        // Verify that the service method was called and the car package was saved
+        verify(carPackageRepo).save(carPackage);
+        // Note: The actual object modification happens in the service, so we verify the save call
+    }
+
+    @Test
+    void updateCarPackage_WithNewDestination_CreatesDestination() {
+        // Arrange
+        DestinationDTO newDestinationDTO = new DestinationDTO();
+        newDestinationDTO.setName("Darjeeling");
+        newDestinationDTO.setState("West Bengal");
+        updateCarPackageDTO.setDestination(newDestinationDTO);
+
+        Destination newDestination = new Destination();
+        newDestination.setId(2L);
+        newDestination.setName("Darjeeling");
+        newDestination.setState("West Bengal");
+
+        when(carPackageRepo.findById(1L)).thenReturn(Optional.of(carPackage));
+        when(destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase("Darjeeling", "West Bengal"))
+                .thenReturn(Optional.empty());
+        when(carPackageMapper.toDestinationDTO(newDestinationDTO)).thenReturn(newDestination);
+        when(destinationRepo.save(newDestination)).thenReturn(newDestination);
+        when(carPackageRepo.save(carPackage)).thenReturn(carPackage);
+
+        // Act
+        assertDoesNotThrow(() -> adminCarPackageService.updateCarPackage(updateCarPackageDTO));
+
+        // Assert
+        verify(destinationRepo).save(newDestination);
+        verify(carPackageRepo).save(carPackage);
+        // Note: The actual destination assignment happens in the service, so we verify the save calls
+    }
 
     @Test
     void updateCarPackage_WithInvalidId_ThrowsException() {

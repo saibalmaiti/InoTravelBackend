@@ -1,6 +1,5 @@
 package com.inohub.travel.carservice.dto;
 
-import com.inohub.travel.common.entity.Destination;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -22,6 +21,6 @@ public class UpdateCarPackageDTO {
     private DestinationDTO destination;
     private List<PackageInclusionResponse> includedFeatures;
     private List<PackageInclusionResponse> excludedFeatures;
-    private List<ItineraryResponse> itineraries;
-    private List<CarDetailsResponse> carDetails;
+    private List<UpdateItineraryDTO> itineraries;
+    private List<UpdateCarDetailsDTO> carDetails;
 }

@@ -211,109 +211,117 @@ public class AdminCarPackageService {
             carPackage.setDestination(destination);
         }
         List<Long> deleteIncludeExcludeIds = new ArrayList<>();
-        updateCarPackageDTO.getIncludedFeatures().forEach(featureDTO -> {
-            if (featureDTO.getDescription() == null)
-                deleteIncludeExcludeIds.add(featureDTO.getInclusionId());
-            else {
-                if (featureDTO.getInclusionId() == null) {
-                    CarPackageInclusion carPackageInclusion = new CarPackageInclusion();
-                    carPackageInclusion.setType(InclusionType.INCLUDED);
-                    carPackageInclusion.setDescription(featureDTO.getDescription());
-                    carPackageInclusion.setCarPackage(carPackage);
-                    carPackageInclusionRepo.save(carPackageInclusion);
-                } else {
-                    try {
-                        CarPackageInclusion carPackageInclusion = carPackageInclusionRepo.findById(featureDTO.getInclusionId()).orElseThrow(() -> new IllegalArgumentException("Car package inclusion not found"));
+        if(updateCarPackageDTO.getIncludedFeatures() != null) {
+            updateCarPackageDTO.getIncludedFeatures().forEach(featureDTO -> {
+                if (featureDTO.getDescription() == null)
+                    deleteIncludeExcludeIds.add(featureDTO.getInclusionId());
+                else {
+                    if (featureDTO.getInclusionId() == null) {
+                        CarPackageInclusion carPackageInclusion = new CarPackageInclusion();
+                        carPackageInclusion.setType(InclusionType.INCLUDED);
                         carPackageInclusion.setDescription(featureDTO.getDescription());
+                        carPackageInclusion.setCarPackage(carPackage);
                         carPackageInclusionRepo.save(carPackageInclusion);
-                    } catch (IllegalArgumentException e) {
-                        log.error(e.getMessage());
+                    } else {
+                        try {
+                            CarPackageInclusion carPackageInclusion = carPackageInclusionRepo.findById(featureDTO.getInclusionId()).orElseThrow(() -> new IllegalArgumentException("Car package inclusion not found"));
+                            carPackageInclusion.setDescription(featureDTO.getDescription());
+                            carPackageInclusionRepo.save(carPackageInclusion);
+                        } catch (IllegalArgumentException e) {
+                            log.error(e.getMessage());
+                        }
                     }
                 }
-            }
-        });
-        updateCarPackageDTO.getExcludedFeatures().forEach(featureDTO -> {
-            if (featureDTO.getDescription() == null)
-                deleteIncludeExcludeIds.add(featureDTO.getInclusionId());
-            else {
-                if (featureDTO.getInclusionId() == null) {
-                    CarPackageInclusion carPackageInclusion = new CarPackageInclusion();
-                    carPackageInclusion.setType(InclusionType.EXCLUDED);
-                    carPackageInclusion.setDescription(featureDTO.getDescription());
-                    carPackageInclusion.setCarPackage(carPackage);
-                    carPackageInclusionRepo.save(carPackageInclusion);
-                } else {
-                    try {
-                        CarPackageInclusion carPackageInclusion = carPackageInclusionRepo.findById(featureDTO.getInclusionId()).orElseThrow(() -> new IllegalArgumentException("Car package inclusion not found"));
+            });
+        }
+        if(updateCarPackageDTO.getExcludedFeatures() != null) {
+            updateCarPackageDTO.getExcludedFeatures().forEach(featureDTO -> {
+                if (featureDTO.getDescription() == null)
+                    deleteIncludeExcludeIds.add(featureDTO.getInclusionId());
+                else {
+                    if (featureDTO.getInclusionId() == null) {
+                        CarPackageInclusion carPackageInclusion = new CarPackageInclusion();
+                        carPackageInclusion.setType(InclusionType.EXCLUDED);
                         carPackageInclusion.setDescription(featureDTO.getDescription());
+                        carPackageInclusion.setCarPackage(carPackage);
                         carPackageInclusionRepo.save(carPackageInclusion);
-                    } catch (IllegalArgumentException e) {
-                        log.error(e.getMessage());
+                    } else {
+                        try {
+                            CarPackageInclusion carPackageInclusion = carPackageInclusionRepo.findById(featureDTO.getInclusionId()).orElseThrow(() -> new IllegalArgumentException("Car package inclusion not found"));
+                            carPackageInclusion.setDescription(featureDTO.getDescription());
+                            carPackageInclusionRepo.save(carPackageInclusion);
+                        } catch (IllegalArgumentException e) {
+                            log.error(e.getMessage());
+                        }
                     }
                 }
-            }
-        });
-        carPackageInclusionRepo.deleteAllByIdInBatch(deleteIncludeExcludeIds);
-        updateCarPackageDTO.getItineraries().forEach(itineraryDTO -> {
-            try {
-                CarPackageItinerary carPackageItinerary = carPackageItineraryRepo.findById(itineraryDTO.getItineraryId()).orElseThrow(() -> new IllegalArgumentException("Car package itinerary not found"));
-                if (itineraryDTO.getTitle() != null)
-                    carPackageItinerary.setTitle(itineraryDTO.getTitle());
-                if (itineraryDTO.getDescription() != null)
-                    carPackageItinerary.setDescription(itineraryDTO.getDescription());
-                if (itineraryDTO.getImageUrl() != null)
-                    carPackageItinerary.setImageUrl(itineraryDTO.getImageUrl());
-                carPackageItineraryRepo.save(carPackageItinerary);
-            } catch (IllegalArgumentException e) {
-                log.error(e.getMessage());
-            }
-        });
-
-        updateCarPackageDTO.getCarDetails().forEach(carDetailDTO -> {
-            try {
-                CarType existingCarType = carTypeRepo.findById(carDetailDTO.getCarId()).orElseThrow(() -> new IllegalArgumentException("Car type not found"));
-                CarType updatedCarType = null;
-                if (carDetailDTO.getCarType() != null && carDetailDTO.getCarName() != null)
-                    updatedCarType = carTypeRepo.findByCarTypeAndCarNameIgnoreCase(carDetailDTO.getCarType(), carDetailDTO.getCarName()).orElse(null);
-                else if (carDetailDTO.getCarType() != null)
-                    updatedCarType = carTypeRepo.findByCarTypeAndCarNameIgnoreCase(carDetailDTO.getCarType(), existingCarType.getCarName()).orElse(null);
-                else if (carDetailDTO.getCarName() != null)
-                    updatedCarType = carTypeRepo.findByCarTypeAndCarNameIgnoreCase(existingCarType.getCarType(), carDetailDTO.getCarName()).orElse(null);
-                if (updatedCarType != null) {
-                    CarPackageCarType carPackageCarType = carPackageCarTypeRepo.findByCarPackageAndCarType(carPackage, existingCarType);
-                    if (carPackageCarType != null) {
-                        carPackageCarType.setCarType(updatedCarType);
-                        carPackageCarTypeRepo.save(carPackageCarType);
-                        existingCarType = updatedCarType;
-                    } else
-                        log.error("No existing mapping found for Car Package {}, Car Type {}", carPackage.getId(), existingCarType.getId());
-                } else {
-                    if (carDetailDTO.getCarType() != null)
-                        existingCarType.setCarType(carDetailDTO.getCarType());
-                    if (carDetailDTO.getCarName() != null)
-                        existingCarType.setCarName(carDetailDTO.getCarName());
+            });
+        }
+        if (!deleteIncludeExcludeIds.isEmpty())
+            carPackageInclusionRepo.deleteAllByIdInBatch(deleteIncludeExcludeIds);
+        if(updateCarPackageDTO.getItineraries() != null) {
+            updateCarPackageDTO.getItineraries().forEach(itineraryDTO -> {
+                try {
+                    CarPackageItinerary carPackageItinerary = carPackageItineraryRepo.findById(itineraryDTO.getItineraryId()).orElseThrow(() -> new IllegalArgumentException("Car package itinerary not found"));
+                    if (itineraryDTO.getTitle() != null)
+                        carPackageItinerary.setTitle(itineraryDTO.getTitle());
+                    if (itineraryDTO.getDescription() != null)
+                        carPackageItinerary.setDescription(itineraryDTO.getDescription());
+                    if (itineraryDTO.getImageUrl() != null)
+                        carPackageItinerary.setImageUrl(itineraryDTO.getImageUrl());
+                    carPackageItineraryRepo.save(carPackageItinerary);
+                } catch (IllegalArgumentException e) {
+                    log.error(e.getMessage());
                 }
-                if (carDetailDTO.getCapacity() != null)
-                    existingCarType.setCapacity(carDetailDTO.getCapacity());
-                if (carDetailDTO.getAcAvailable() != null)
-                    existingCarType.setAcAvailable(carDetailDTO.getAcAvailable());
-                if (carDetailDTO.getLuggageCapacity() != null)
-                    existingCarType.setLuggageCapacity(carDetailDTO.getLuggageCapacity());
-                carTypeRepo.save(existingCarType);
-                //for price update only price
-                List<CarPackageSeasonPrice> listOfCarSeasonPrices = new ArrayList<>();
-                carDetailDTO.getCarPrices().forEach(priceDTO -> {
+            });
+        }
+        if(updateCarPackageDTO.getCarDetails() != null) {
+            updateCarPackageDTO.getCarDetails().forEach(carDetailDTO -> {
+                try {
+                    CarType existingCarType = carTypeRepo.findById(carDetailDTO.getCarId()).orElseThrow(() -> new IllegalArgumentException("Car type not found"));
+                    CarType updatedCarType = null;
+                    if (carDetailDTO.getCarType() != null && carDetailDTO.getCarName() != null)
+                        updatedCarType = carTypeRepo.findByCarTypeAndCarNameIgnoreCase(carDetailDTO.getCarType(), carDetailDTO.getCarName()).orElse(null);
+                    else if (carDetailDTO.getCarType() != null)
+                        updatedCarType = carTypeRepo.findByCarTypeAndCarNameIgnoreCase(carDetailDTO.getCarType(), existingCarType.getCarName()).orElse(null);
+                    else if (carDetailDTO.getCarName() != null)
+                        updatedCarType = carTypeRepo.findByCarTypeAndCarNameIgnoreCase(existingCarType.getCarType(), carDetailDTO.getCarName()).orElse(null);
+                    if (updatedCarType != null) {
+                        CarPackageCarType carPackageCarType = carPackageCarTypeRepo.findByCarPackageAndCarType(carPackage, existingCarType);
+                        if (carPackageCarType != null) {
+                            carPackageCarType.setCarType(updatedCarType);
+                            carPackageCarTypeRepo.save(carPackageCarType);
+                            existingCarType = updatedCarType;
+                        } else
+                            log.error("No existing mapping found for Car Package {}, Car Type {}", carPackage.getId(), existingCarType.getId());
+                    } else {
+                        if (carDetailDTO.getCarType() != null)
+                            existingCarType.setCarType(carDetailDTO.getCarType());
+                        if (carDetailDTO.getCarName() != null)
+                            existingCarType.setCarName(carDetailDTO.getCarName());
+                    }
+                    if (carDetailDTO.getCapacity() != null)
+                        existingCarType.setCapacity(carDetailDTO.getCapacity());
+                    if (carDetailDTO.getAcAvailable() != null)
+                        existingCarType.setAcAvailable(carDetailDTO.getAcAvailable());
+                    if (carDetailDTO.getLuggageCapacity() != null)
+                        existingCarType.setLuggageCapacity(carDetailDTO.getLuggageCapacity());
+                    carTypeRepo.save(existingCarType);
+                    //for price update only price
+                    List<CarPackageSeasonPrice> listOfCarSeasonPrices = new ArrayList<>();
+                    carDetailDTO.getCarPrices().forEach(priceDTO -> {
                         CarPackageSeasonPrice carPackageSeasonPrice = carPackageSeasonPriceRepo.findById(priceDTO.getSeasonPriceId()).orElseThrow(() -> new IllegalArgumentException("Car package season price not found"));
                         if (priceDTO.getPrice() != null)
                             carPackageSeasonPrice.setPrice(priceDTO.getPrice());
                         listOfCarSeasonPrices.add(carPackageSeasonPrice);
-                });
-                carPackageSeasonPriceRepo.saveAll(listOfCarSeasonPrices);
+                    });
+                    carPackageSeasonPriceRepo.saveAll(listOfCarSeasonPrices);
 
-            } catch (IllegalArgumentException e) {
-                log.error(e.getMessage());
-            }
-        });
+                } catch (IllegalArgumentException e) {
+                    log.error(e.getMessage());
+                }
+            });
+        }
 
         carPackageRepo.save(carPackage);
     }
