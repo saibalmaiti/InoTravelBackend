@@ -19,7 +19,7 @@ import java.util.List;
 @Slf4j
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/v1/partner/") //todo: needs to be changed to admin later
+@RequestMapping("/v1/partner") //todo: needs to be changed to admin later
 @SecurityRequirement(name = "bearerAuth")
 @Tag(name = "Admin Car Management Service", description = "APIs for authenticated admin to add, modify car packages")
 public class AdminCarPackageController {

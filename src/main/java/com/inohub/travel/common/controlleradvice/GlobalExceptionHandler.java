@@ -154,5 +154,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("error", "Bad Request", "message", ex.getMessage()));
     }
+    @ExceptionHandler(CarPackageBookingCreationException.class)
+    public ResponseEntity<?> handleCarPackageBookingCreationException(CarPackageBookingCreationException ex) {
+        log.warn(ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", "Bad Request", "message", ex.getMessage()));
+    }
 
 }
