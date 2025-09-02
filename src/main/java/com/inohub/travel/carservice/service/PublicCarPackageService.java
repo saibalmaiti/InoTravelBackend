@@ -1,9 +1,6 @@
 package com.inohub.travel.carservice.service;
 
-import com.inohub.travel.carservice.dto.CarDetailsResponse;
-import com.inohub.travel.carservice.dto.CarPackageDetailsResponse;
-import com.inohub.travel.carservice.dto.CarPackageSearchResponse;
-import com.inohub.travel.carservice.dto.SeasonPriceResponse;
+import com.inohub.travel.carservice.dto.*;
 import com.inohub.travel.carservice.entity.*;
 import com.inohub.travel.carservice.enums.CarType;
 import com.inohub.travel.carservice.enums.InclusionType;
@@ -16,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.Comparator;
 import java.util.List;
 
 @Slf4j
@@ -67,7 +65,7 @@ public class PublicCarPackageService {
         carPackageDetailsResponse.setDestination(carPackage.getDestination());
         carPackageDetailsResponse.setIncludedFeatures(carPackageInclusions.stream().filter(cp-> cp.getType()== InclusionType.INCLUDED).map(carPackageMapper::toPackageInclusionResponse).toList());
         carPackageDetailsResponse.setExcludedFeatures(carPackageInclusions.stream().filter(cp-> cp.getType()== InclusionType.EXCLUDED).map(carPackageMapper::toPackageInclusionResponse).toList());
-        carPackageDetailsResponse.setItineraries(carPackageItineraries.stream().map(carPackageMapper::toItineraryResponse).toList());
+        carPackageDetailsResponse.setItineraries(carPackageItineraries.stream().map(carPackageMapper::toItineraryResponse).sorted(Comparator.comparing(ItineraryResponse::getDayNumber)).toList());
         carPackageDetailsResponse.setCarDetails(carPackageCarTypes.stream().map(carPackageCarType -> {
             CarDetailsResponse carDetailsResponse = carPackageMapper.toCarDetailsResponse(carPackageCarType.getCarType());
             List<CarPackageSeasonPrice> carPackageSeasonPrices = carPackageSeasonPriceRepo.findAllByCarPackageCarType(carPackageCarType);
