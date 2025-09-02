@@ -3,6 +3,7 @@ package com.inohub.travel.carservice.controller;
 import com.inohub.travel.carservice.dto.CarPackageBookingResponse;
 import com.inohub.travel.carservice.dto.CreateCarPackageBookingDTO;
 import com.inohub.travel.carservice.service.PrivateCarPackageService;
+import com.inohub.travel.common.dto.PaymentConfirmationRequest;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -10,6 +11,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.Map;
 
 @Slf4j
 @RestController
@@ -25,5 +29,16 @@ public class PrivateCarPackageController {
         log.info("Create car package booking dto: {}", createCarPackageBookingDTO);
         return ResponseEntity.ok(privateCarPackageService.createCarPackageBooking(createCarPackageBookingDTO));
     }
+
+    @PostMapping("/car-package-booking/confirm-payment")
+    public ResponseEntity<?> confirmCarPackagePayment(@RequestBody @Valid PaymentConfirmationRequest paymentConfirmationRequest) {
+        log.info("Confirm car package payment : {}", paymentConfirmationRequest.getRazorpayOrderId());
+        LocalDateTime paidAt = privateCarPackageService.confirmCarPackagePaymentFromClient(paymentConfirmationRequest);
+        return ResponseEntity.ok().body(Map.of("message", "Payment confirmation successful",
+                "paidAt", paidAt));
+    }
+
+
+
 
 }

@@ -1,5 +1,6 @@
 package com.inohub.travel.webhooks.service;
 
+import com.inohub.travel.carservice.service.PrivateCarPackageService;
 import com.inohub.travel.common.enums.BookingStatus;
 import com.inohub.travel.common.enums.RefundStatus;
 import com.inohub.travel.hotelservice.service.PrivateRoomBookingService;
@@ -19,6 +20,7 @@ public class RazorpayService {
     private String webhookSecret;
 
     private final PrivateRoomBookingService privateRoomBookingService;
+    private final PrivateCarPackageService privateCarPackageService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -94,6 +96,12 @@ public class RazorpayService {
                     break;
                 case "CAR":
                     log.info("Car booking webhook handling not yet implemented");
+                    //todo:temporary
+                    privateCarPackageService.confirmCarPackagePaymentFromWebhook(razorpayOrderId, razorpayPaymentId);
+                    break;
+                case "CAR-PACKAGE":
+                    log.info("Car booking webhook handling not yet implemented");
+                    privateCarPackageService.confirmCarPackagePaymentFromWebhook(razorpayOrderId, razorpayPaymentId);
                     break;
                 default:
                     log.error("booking type not found dropping payment event: {}", payload);

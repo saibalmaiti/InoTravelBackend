@@ -54,7 +54,7 @@ public class AdminCarPackageController {
     }
 
     @PatchMapping("/car-package/update")
-    public ResponseEntity<?> updateCarPackage(@RequestParam @Valid UpdateCarPackageDTO updateCarPackageDTO) {
+    public ResponseEntity<?> updateCarPackage(@RequestBody @Valid UpdateCarPackageDTO updateCarPackageDTO) {
         log.info("Updating Car Package");
         adminCarPackageService.updateCarPackage(updateCarPackageDTO);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();

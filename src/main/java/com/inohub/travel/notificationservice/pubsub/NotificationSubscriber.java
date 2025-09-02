@@ -2,6 +2,7 @@ package com.inohub.travel.notificationservice.pubsub;
 
 import com.inohub.travel.adminservice.dto.AdminHotelCancelNotificationDTO;
 import com.inohub.travel.adminservice.dto.HotelBookingPaymentRequestDTO;
+import com.inohub.travel.carservice.dto.CarPackageBookingConfirmationNotificationDTO;
 import com.inohub.travel.common.enums.NotificationEventType;
 import com.inohub.travel.common.enums.RefundStatus;
 import com.inohub.travel.hotelservice.dto.BookingCancellationEmailDTO;
@@ -141,6 +142,20 @@ public class NotificationSubscriber {
                 thymeleafContext.setVariable("query", notificationDTO.getPayload());
                 thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
                 body = templateEngine.process("checkin-reminder", thymeleafContext);
+                break;
+            case CAR_PACKAGE_TOKEN_PAID:
+                CarPackageBookingConfirmationNotificationDTO packageNotificationDTO = objectMapper.convertValue(notificationDTO.getPayload(), CarPackageBookingConfirmationNotificationDTO.class);
+                subject = "Car Package Booking Request Received – Ino Travels";
+                thymeleafContext.setVariable("query", packageNotificationDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("car-package-booking-request-confirmation", thymeleafContext);
+                break;
+            case CAR_PACKAGE_CONFIRMED:
+                CarPackageBookingConfirmationNotificationDTO carPackageConfirmationDTO = objectMapper.convertValue(notificationDTO.getPayload(), CarPackageBookingConfirmationNotificationDTO.class);
+                subject = "Car Package Booking Confirmation – Ino Travels";
+                thymeleafContext.setVariable("query", carPackageConfirmationDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("car-package-booking-confirmation", thymeleafContext);
                 break;
             default:
                 log.error("Unknown event type: {}", eventType);
