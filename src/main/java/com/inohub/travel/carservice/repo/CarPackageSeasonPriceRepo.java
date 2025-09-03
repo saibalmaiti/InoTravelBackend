@@ -16,4 +16,7 @@ public interface CarPackageSeasonPriceRepo extends JpaRepository<CarPackageSeaso
     List<CarPackageSeasonPrice> findAllByCarPackageCarType(CarPackageCarType carPackageCarType);
 
     void deleteAllByCarPackageCarType(CarPackageCarType carPackageCarType);
+
+    List<CarPackageSeasonPrice> findByCarPackageCarTypeAndValidToIsNull(CarPackageCarType carPackageCarType);
+
 }

@@ -68,7 +68,7 @@ public class PublicCarPackageService {
         carPackageDetailsResponse.setItineraries(carPackageItineraries.stream().map(carPackageMapper::toItineraryResponse).sorted(Comparator.comparing(ItineraryResponse::getDayNumber)).toList());
         carPackageDetailsResponse.setCarDetails(carPackageCarTypes.stream().map(carPackageCarType -> {
             CarDetailsResponse carDetailsResponse = carPackageMapper.toCarDetailsResponse(carPackageCarType.getCarType());
-            List<CarPackageSeasonPrice> carPackageSeasonPrices = carPackageSeasonPriceRepo.findAllByCarPackageCarType(carPackageCarType);
+            List<CarPackageSeasonPrice> carPackageSeasonPrices = carPackageSeasonPriceRepo.findByCarPackageCarTypeAndValidToIsNull(carPackageCarType);
             List<SeasonPriceResponse> seasonPriceResponses = carPackageSeasonPrices.stream().map(carPackageMapper::toSeasonPriceResponse).toList();
             carDetailsResponse.setCarPrices(seasonPriceResponses);
             return carDetailsResponse;

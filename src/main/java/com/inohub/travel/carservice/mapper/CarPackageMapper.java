@@ -31,6 +31,8 @@ public interface CarPackageMapper {
     @Mapping(target = "updatedAt", ignore = true)
     CarType toCarType(CarTypeDTO carTypeDTO);
 
+    @Mapping(target = "validTo", ignore = true)
+    @Mapping(target = "validFrom", expression = "java(java.time.LocalDateTime.now())")
     @Mapping(target = "isActive", ignore = true)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "carPackageCarType", ignore = true)

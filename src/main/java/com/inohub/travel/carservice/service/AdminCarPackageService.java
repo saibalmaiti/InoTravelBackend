@@ -22,6 +22,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -307,14 +308,16 @@ public class AdminCarPackageService {
                         existingCarType.setLuggageCapacity(carDetailDTO.getLuggageCapacity());
                     carTypeRepo.save(existingCarType);
                     //for price update only price
-                    List<CarPackageSeasonPrice> listOfCarSeasonPrices = new ArrayList<>();
-                    carDetailDTO.getCarPrices().forEach(priceDTO -> {
-                        CarPackageSeasonPrice carPackageSeasonPrice = carPackageSeasonPriceRepo.findById(priceDTO.getSeasonPriceId()).orElseThrow(() -> new IllegalArgumentException("Car package season price not found"));
-                        if (priceDTO.getPrice() != null)
-                            carPackageSeasonPrice.setPrice(priceDTO.getPrice());
-                        listOfCarSeasonPrices.add(carPackageSeasonPrice);
-                    });
-                    carPackageSeasonPriceRepo.saveAll(listOfCarSeasonPrices);
+                    if (carDetailDTO.getCarPrices() != null) {
+                        List<CarPackageSeasonPrice> listOfCarSeasonPrices = new ArrayList<>();
+                        carDetailDTO.getCarPrices().forEach(priceDTO -> {
+                            CarPackageSeasonPrice carPackageSeasonPrice = carPackageSeasonPriceRepo.findById(priceDTO.getSeasonPriceId()).orElseThrow(() -> new IllegalArgumentException("Car package season price not found"));
+                            if (priceDTO.getPrice() != null)
+                                carPackageSeasonPrice.setPrice(priceDTO.getPrice());
+                            listOfCarSeasonPrices.add(carPackageSeasonPrice);
+                        });
+                        carPackageSeasonPriceRepo.saveAll(listOfCarSeasonPrices);
+                    }
 
                 } catch (IllegalArgumentException e) {
                     log.error(e.getMessage());
@@ -330,13 +333,15 @@ public class AdminCarPackageService {
         CarPackage carPackage = carPackageRepo.findById(carPackageId).orElseThrow(() -> new IllegalArgumentException("Car package not found"));
         CarType carType = carTypeRepo.findById(carId).orElseThrow(() -> new IllegalArgumentException("Car type not found"));
         CarPackageCarType carPackageCarType = carPackageCarTypeRepo.findByCarPackageAndCarType(carPackage, carType);
-        carPackageSeasonPriceRepo.deleteAllByCarPackageCarType(carPackageCarType);
+        List<CarPackageSeasonPrice> listOfOldCarSeasonPrices = carPackageSeasonPriceRepo.findByCarPackageCarTypeAndValidToIsNull(carPackageCarType);
+        listOfOldCarSeasonPrices.forEach(carPackageSeasonPrice -> {carPackageSeasonPrice.setValidTo(LocalDateTime.now());});
+        carPackageSeasonPriceRepo.saveAll(listOfOldCarSeasonPrices);
         int startMonth = updateCarPriceDTOs.stream().mapToInt(SeasonPriceDTO::getStartMonth).min().orElseThrow(() -> new IllegalArgumentException("No season prices provided"));
         int endMonth = updateCarPriceDTOs.stream().mapToInt(SeasonPriceDTO::getEndMonth).max().orElseThrow(() -> new IllegalArgumentException("No season prices provided"));
         if (startMonth != 1 || endMonth != 12) {
             throw new IllegalArgumentException("Season prices must cover from month 1 to month 12");
         }
-        List<CarPackageSeasonPrice> carPackageSeasonPrices = updateCarPriceDTOs.stream().map(carPackageMapper::toCarPackageSeasonPrice).toList();
+        List<CarPackageSeasonPrice> carPackageSeasonPrices = updateCarPriceDTOs.stream().map(carPackageMapper::toCarPackageSeasonPrice).peek(carPackageSeasonPrice -> carPackageSeasonPrice.setCarPackageCarType(carPackageCarType)).toList();
         carPackageSeasonPriceRepo.saveAll(carPackageSeasonPrices);
     }
 

@@ -1,0 +1,3 @@
+ALTER TABLE car_package_season_price
+    ADD COLUMN valid_from TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ADD COLUMN valid_to TIMESTAMP NULL;
