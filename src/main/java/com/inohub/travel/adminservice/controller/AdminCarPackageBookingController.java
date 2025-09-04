@@ -1,16 +1,15 @@
 package com.inohub.travel.adminservice.controller;
 
 import com.inohub.travel.adminservice.dto.AwaitingCarPackageBookingDTO;
-import com.inohub.travel.adminservice.dto.AwaitingHotelBookingDTO;
 import com.inohub.travel.adminservice.service.AdminCarPackageBookingService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -35,5 +34,16 @@ public class AdminCarPackageBookingController {
         return ResponseEntity.ok().body(adminCarPackageBookingService.getAwaitingCarPackageBookings());
     }
 
+    @PostMapping("/{bookingId}/confirm")
+    public ResponseEntity<String> confirmCarPackageBooking(@PathVariable long bookingId) {
+        log.info("Confirming hotel booking {} by {}", bookingId, getTokenUid());
+        adminCarPackageBookingService.confirmCarPackageBooking(bookingId);
+        return ResponseEntity.ok().body("Car package booking confirmation successful");
+    }
+
+    private String getTokenUid() {
+        SecurityContext securityContext = SecurityContextHolder.getContext();
+        return securityContext.getAuthentication().getPrincipal().toString();
+    }
 
 }

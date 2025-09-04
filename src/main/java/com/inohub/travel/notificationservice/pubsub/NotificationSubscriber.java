@@ -1,6 +1,7 @@
 package com.inohub.travel.notificationservice.pubsub;
 
 import com.inohub.travel.adminservice.dto.AdminHotelCancelNotificationDTO;
+import com.inohub.travel.adminservice.dto.CarPackageBookingPaymentRequestDTO;
 import com.inohub.travel.adminservice.dto.HotelBookingPaymentRequestDTO;
 import com.inohub.travel.carservice.dto.CarPackageBookingConfirmationNotificationDTO;
 import com.inohub.travel.common.enums.NotificationEventType;
@@ -149,6 +150,14 @@ public class NotificationSubscriber {
                 thymeleafContext.setVariable("query", packageNotificationDTO);
                 thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
                 body = templateEngine.process("car-package-booking-request-confirmation", thymeleafContext);
+                break;
+            case CAR_PACKAGE_FINAL_PAYMENT_REQUEST:
+                CarPackageBookingPaymentRequestDTO carPackageBookingPaymentRequestDTO = objectMapper.convertValue(notificationDTO.getPayload(), CarPackageBookingPaymentRequestDTO.class);
+                subject = "Your Booking is Confirmed – Complete Payment Within 48 Hours";
+                thymeleafContext.setVariable("query", carPackageBookingPaymentRequestDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                thymeleafContext.setVariable("paymentLink", clientAppBaseUrl + "/pay-bookings?orderId=" + carPackageBookingPaymentRequestDTO.getRazorPayOrderId() + "&bookingCode=" + carPackageBookingPaymentRequestDTO.getBookingGroupCode());
+                body = templateEngine.process("car-package-final-payment-request", thymeleafContext);
                 break;
             case CAR_PACKAGE_CONFIRMED:
                 CarPackageBookingConfirmationNotificationDTO carPackageConfirmationDTO = objectMapper.convertValue(notificationDTO.getPayload(), CarPackageBookingConfirmationNotificationDTO.class);

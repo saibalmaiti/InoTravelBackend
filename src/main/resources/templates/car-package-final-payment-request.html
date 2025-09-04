@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Car Package Booking Confirmed – Payment Required</title>
+    <style>
+        .im { color: #000000 !important; }
+    </style>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f4f4;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+    <tr>
+        <td>
+            <table align="center" width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+
+                <!-- Header -->
+                <tr>
+                    <td style="background-color: #2d8b5f; padding: 20px; color: #ffffff; text-align: center;">
+                        <h2 style="margin: 0;">Car Package Booking Confirmed – Payment Required</h2>
+                    </td>
+                </tr>
+
+                <!-- Body -->
+                <tr>
+                    <td style="padding: 30px;">
+                        <p style="font-size: 16px;">Hello <strong class="im">[[${name}]]</strong>,</p>
+
+                        <p style="font-size: 15px; color: #333;">
+                            We’re happy to let you know that your <strong>Car Package Booking</strong> with <strong>Ino Travels</strong> has been confirmed by our platform.
+                            To secure your trip, please complete the payment for the remaining balance within <strong>48 hours</strong>.
+                        </p>
+
+                        <p style="font-size: 15px; color: #333;">
+                            You can complete your payment securely by clicking the link below:
+                        </p>
+
+                        <p style="text-align: center; margin: 20px 0;">
+                            <a th:href="${paymentLink}" style="background-color: #2d8b5f; color: #ffffff; padding: 12px 24px; border-radius: 5px; text-decoration: none; font-size: 16px;">Pay Now</a>
+                        </p>
+
+                        <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Booking ID:</td>
+                                <td style="padding: 10px;">[[${query.bookingGroupCode}]]</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Car Package:</td>
+                                <td style="padding: 10px;">[[${query.packageName}]]</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Car Type:</td>
+                                <td style="padding: 10px;">[[${query.carType}]]</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Journey Start:</td>
+                                <td style="padding: 10px;">[[${query.journeyStartDate}]]</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Journey Duration:</td>
+                                <td style="padding: 10px;">[[${query.durationDays}]] days</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Amount to be Paid:</td>
+                                <td style="padding: 10px;"><strong>₹[[${query.duePrice}]]</strong></td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Total Price:</td>
+                                <td style="padding: 10px;"><strong>₹[[${query.totalPrice}]]</strong></td>
+                            </tr>
+                        </table>
+
+                        <h4 style="margin-top: 25px; color: #2d8b5f;">Important Information</h4>
+                        <ul style="font-size: 14px; color: #555; padding-left: 20px;">
+                            <li>Complete your payment within 48 hours to secure your booking. Failure to do so will result in cancellation without refund of the initial amount.</li>
+                            <li>You will receive a <strong>100% refund</strong> if you cancel at least 10 days before your journey start date.</li>
+                            <li>Cancellations within 10 days of journey start are non-refundable.</li>
+                            <li>All passengers must carry valid government-issued ID proof during the journey.</li>
+                        </ul>
+
+                        <p style="font-size: 14px; color: #666; margin-top: 20px;">
+                            Thank you for choosing Ino Travels.<br/>
+                            <strong>Team Ino Travels</strong>
+                        </p>
+                    </td>
+                </tr>
+
+                <!-- Footer -->
+                <tr>
+                    <td style="background-color: #f0f0f0; padding: 15px; text-align: center; font-size: 12px; color: #999;">
+                        &copy; 2025 Ino Travels. All rights reserved.
+                    </td>
+                </tr>
+
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
