@@ -52,7 +52,7 @@ public class PublicCarPackageService {
         CarPackage carPackage = carPackageRepo.findById(id).orElseThrow(()-> new IllegalArgumentException("Package Doesn't exists"));
         List<CarPackageItinerary> carPackageItineraries = carPackageItineraryRepo.findAllByCarPackage(carPackage);
         List<CarPackageInclusion> carPackageInclusions = carPackageInclusionRepo.findAllByCarPackage(carPackage);
-        List<CarPackageCarType>  carPackageCarTypes = carPackageCarTypeRepo.findAllByCarPackage(carPackage);
+        List<CarPackageCarType>  carPackageCarTypes = carPackageCarTypeRepo.findAllByCarPackageAndIsActiveTrue(carPackage);
         //creating the response
         CarPackageDetailsResponse carPackageDetailsResponse = new CarPackageDetailsResponse();
         carPackageDetailsResponse.setPackageId(carPackage.getId());

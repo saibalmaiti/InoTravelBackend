@@ -27,4 +27,7 @@ public class CarPackageCarType {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "car_type_id", nullable = false)
     private CarType carType;
+
+    @Column(nullable = false)
+    private Boolean isActive = true;
 }

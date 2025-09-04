@@ -60,6 +60,8 @@ public class PrivateCarPackageService {
                 throw new IllegalArgumentException("Journey start date cannot be before " + LocalDate.now().plusDays(1));
             LocalDate journeyStartDate = createCarPackageBookingDTO.getJourneyStartDate();
             LocalDate journeyEndDate = journeyStartDate.plusDays(carPackageSeasonPrice.getCarPackageCarType().getCarPackage().getDurationDays());
+            if(carPackageSeasonPrice.getValidTo()!=null || !carPackageSeasonPrice.getCarPackageCarType().getIsActive())
+                throw new InvalidRequestException("Package price or Car chosen is not active");
             if (carPackageSeasonPrice.getStartMonth() > journeyStartDate.getMonthValue() || carPackageSeasonPrice.getEndMonth() < journeyStartDate.getMonthValue())
                 throw new IllegalArgumentException("Season price choose doesn't match journey date");
             double totalPrice = carPackageSeasonPrice.getPrice();

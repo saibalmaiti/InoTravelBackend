@@ -306,6 +306,8 @@ public class AdminCarPackageService {
                         existingCarType.setAcAvailable(carDetailDTO.getAcAvailable());
                     if (carDetailDTO.getLuggageCapacity() != null)
                         existingCarType.setLuggageCapacity(carDetailDTO.getLuggageCapacity());
+                    if(carDetailDTO.getNotes() != null)
+                        existingCarType.setNotes(carDetailDTO.getNotes());
                     carTypeRepo.save(existingCarType);
                     //for price update only price
                     if (carDetailDTO.getCarPrices() != null) {
@@ -351,8 +353,11 @@ public class AdminCarPackageService {
         CarType carType = carTypeRepo.findById(carId).orElseThrow(() -> new IllegalArgumentException("Car type not found"));
         CarPackageCarType carPackageCarType = carPackageCarTypeRepo.findByCarPackageAndCarType(carPackage, carType);
         if (carPackageCarType != null) {
-            carPackageSeasonPriceRepo.deleteAllByCarPackageCarType(carPackageCarType);
-            carPackageCarTypeRepo.deleteById(carPackageCarType.getId());
+            List<CarPackageSeasonPrice> listOfOldCarSeasonPrices = carPackageSeasonPriceRepo.findByCarPackageCarTypeAndValidToIsNull(carPackageCarType);
+            listOfOldCarSeasonPrices.forEach(carPackageSeasonPrice -> {carPackageSeasonPrice.setValidTo(LocalDateTime.now());});
+            carPackageSeasonPriceRepo.saveAll(listOfOldCarSeasonPrices);
+            carPackageCarType.setIsActive(false);
+            carPackageCarTypeRepo.save(carPackageCarType);
         }
     }
 

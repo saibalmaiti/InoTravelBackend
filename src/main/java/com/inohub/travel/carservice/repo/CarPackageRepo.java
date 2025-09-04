@@ -27,8 +27,10 @@ public interface CarPackageRepo extends JpaRepository<CarPackage, Long> {
     JOIN cpct.carType ct
     JOIN CarPackageSeasonPrice sp ON sp.carPackageCarType = cpct
     WHERE cp.isActive = true
+      AND cpct.isActive = true
       AND ct.isAvailable = true
       AND sp.isActive = true
+      AND sp.validTo = null
       AND cp.destination IN :destinations
       AND sp.startMonth <= :month
       AND sp.endMonth >= :month
