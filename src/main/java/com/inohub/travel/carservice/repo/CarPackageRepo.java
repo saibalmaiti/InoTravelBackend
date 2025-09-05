@@ -30,7 +30,7 @@ public interface CarPackageRepo extends JpaRepository<CarPackage, Long> {
       AND cpct.isActive = true
       AND ct.isAvailable = true
       AND sp.isActive = true
-      AND sp.validTo = null
+      AND sp.validTo IS NULL
       AND cp.destination IN :destinations
       AND sp.startMonth <= :month
       AND sp.endMonth >= :month

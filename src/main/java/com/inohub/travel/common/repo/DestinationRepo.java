@@ -13,7 +13,11 @@ import java.util.Optional;
 public interface DestinationRepo extends JpaRepository<Destination, Long> {
     Optional<Destination> findByNameIgnoreCaseAndStateIgnoreCase(String name, String state);
 
-    @Query("select d from Destination d where lower(d.name) like lower(:area) or lower(d.state) like lower(:area)")
+    @Query("""
+    select d from Destination d
+    where lower(d.name) like lower(concat('%', :area, '%'))
+       or lower(d.state) like lower(concat('%', :area, '%'))
+""")
     List<Destination> searchByNameOrState(@Param("area") String area);
 
 }

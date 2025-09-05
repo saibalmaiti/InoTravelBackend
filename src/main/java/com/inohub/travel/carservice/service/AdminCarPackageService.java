@@ -190,7 +190,7 @@ public class AdminCarPackageService {
         CarPackage carPackage = carPackageRepo.findById(updateCarPackageDTO.getPackageId()).orElseThrow(() -> new IllegalArgumentException("Car package not found"));
         if (updateCarPackageDTO.getTitle() != null)
             carPackage.setTitle(updateCarPackageDTO.getTitle());
-        if (updateCarPackageDTO.getCarDetails() != null)
+        if (updateCarPackageDTO.getDescription() != null)
             carPackage.setDescription(updateCarPackageDTO.getDescription());
         if (updateCarPackageDTO.getThumbnailUrl() != null)
             carPackage.setThumbnailUrl(updateCarPackageDTO.getThumbnailUrl());
