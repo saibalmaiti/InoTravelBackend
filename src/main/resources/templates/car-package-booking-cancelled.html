@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Car Package Booking Cancelled</title>
+    <style>
+        .im { color: #000000 !important; }
+    </style>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f4f4;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+    <tr>
+        <td>
+            <table align="center" width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+
+                <!-- Header -->
+                <tr>
+                    <td style="background-color: #c0392b; padding: 20px; color: #ffffff; text-align: center;">
+                        <h2 style="margin: 0;">Car Package Booking Cancelled</h2>
+                    </td>
+                </tr>
+
+                <!-- Body -->
+                <tr>
+                    <td style="padding: 30px;">
+                        <p style="font-size: 16px;">Hello <strong class="im">[[${name}]]</strong>,</p>
+
+                        <p style="font-size: 15px; color: #333;">
+                            Your car package booking with <strong>Ino Travels</strong> has been successfully cancelled.
+                            Here are the details of your cancelled trip:
+                        </p>
+
+                        <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Booking ID:</td>
+                                <td style="padding: 10px;">[[${query.bookingId}]]</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Package Title:</td>
+                                <td style="padding: 10px;">[[${query.packageTitle}]]</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Destination:</td>
+                                <td style="padding: 10px;">[[${query.destination}]]</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Journey Start Date:</td>
+                                <td style="padding: 10px;">[[${query.startDate}]]</td>
+                            </tr>
+                        </table>
+
+                        <!-- Refund Section -->
+                        <div th:if="${query.eligibleForRefund}"
+                             style="margin-top:20px; padding: 20px; background-color: #f8f8f8; border-left: 4px solid #2ecc71;">
+                            <p style="font-size: 15px; color: #2ecc71; font-weight: bold;">
+                                You are eligible for a refund as per our cancellation policy.
+                            </p>
+                            <p style="font-size: 14px; color: #333;">
+                                Refund Amount: ₹<span th:text="${query.refundAmount}">0</span><br/>
+                                Refund will be processed within 5–7 working days to your original payment method.
+                            </p>
+                        </div>
+
+                        <div th:unless="${query.eligibleForRefund}"
+                             style="margin-top:20px; padding: 20px; background-color: #f8f8f8; border-left: 4px solid #e74c3c;">
+                            <p style="font-size: 15px; color: #e74c3c; font-weight: bold;">
+                                Unfortunately, this booking is non-refundable due to late cancellation.
+                            </p>
+                        </div>
+
+                        <p style="font-size: 14px; margin-top: 25px;">
+                            We're truly sorry to see your travel plans change.
+                            If there's anything we can do to help, please don’t hesitate to reach out.
+                        </p>
+
+                        <p style="font-size: 14px;">
+                            We hope to serve you again in the future — whether it’s a curated package, a hotel stay, or another car trip.
+                        </p>
+
+                        <p style="font-size: 14px; color: #666;">
+                            Regards,<br/>
+                            <strong>Team Ino Travels</strong>
+                        </p>
+                    </td>
+                </tr>
+
+                <!-- Footer -->
+                <tr>
+                    <td style="background-color: #f0f0f0; padding: 15px; text-align: center; font-size: 12px; color: #999;">
+                        &copy; 2025 Ino Travels. All rights reserved.
+                    </td>
+                </tr>
+
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

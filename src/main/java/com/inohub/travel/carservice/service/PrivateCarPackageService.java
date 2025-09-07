@@ -2,31 +2,26 @@ package com.inohub.travel.carservice.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.inohub.travel.carservice.dto.CarPackageBookingConfirmationNotificationDTO;
-import com.inohub.travel.carservice.dto.CarPackageBookingResponse;
-import com.inohub.travel.carservice.dto.CombinedCarPackageBookingResponseDTO;
-import com.inohub.travel.carservice.dto.CreateCarPackageBookingDTO;
+import com.inohub.travel.carservice.dto.*;
 import com.inohub.travel.carservice.entity.*;
 import com.inohub.travel.carservice.mapper.CarPackageMapper;
-import com.inohub.travel.carservice.repo.CarPackageBookingPaymentsRepo;
-import com.inohub.travel.carservice.repo.CarPackageBookingRepo;
-import com.inohub.travel.carservice.repo.CarPackageSeasonPriceRepo;
+import com.inohub.travel.carservice.repo.*;
 import com.inohub.travel.common.dto.PaginatedResponse;
 import com.inohub.travel.common.dto.PaymentConfirmationRequest;
-import com.inohub.travel.common.enums.BookingStatus;
-import com.inohub.travel.common.enums.NotificationEventType;
-import com.inohub.travel.common.enums.PaymentStatus;
-import com.inohub.travel.common.enums.PaymentType;
+import com.inohub.travel.common.enums.*;
 import com.inohub.travel.common.exception.*;
 import com.inohub.travel.common.util.RazorpayUtil;
 import com.inohub.travel.hotelservice.dto.CombinedBookingResponseDTO;
+import com.inohub.travel.hotelservice.entity.BookingCancellationLog;
 import com.inohub.travel.notificationservice.dto.NotificationDTO;
 import com.inohub.travel.notificationservice.pubsub.NotificationPublisher;
 import com.inohub.travel.profileservice.entity.User;
 import com.inohub.travel.profileservice.repository.UserRepo;
 import com.razorpay.Order;
 import com.razorpay.RazorpayException;
+import com.razorpay.Refund;
 import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
@@ -39,6 +34,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -53,6 +49,8 @@ public class PrivateCarPackageService {
     private final RazorpayUtil razorpayUtil;
     private final CarPackageBookingRepo carPackageBookingRepo;
     private final CarPackageBookingPaymentsRepo carPackageBookingPaymentsRepo;
+    private final CarPackageCancellationLogRepo carPackageCancellationLogRepo;
+    private final CarPackageRefundRepo carPackageRefundRepo;
 
     private final ObjectMapper mapper;
     private final NotificationPublisher notificationPublisher;
@@ -247,5 +245,114 @@ public class PrivateCarPackageService {
         response.setTotalPages(carPackageBookings.getTotalPages());
         response.setLast(carPackageBookings.isLast());
         return response;
+    }
+
+    @Transactional
+    public void cancelCarPackageBooking(@Valid CancelCarPackageBookingRequest cancelCarPackageBookingRequest, String uid) {
+        try {
+            CarPackageBooking carPackageBooking = carPackageBookingRepo.findByBookingGroupCode(cancelCarPackageBookingRequest.getBookingGroupCode()).orElseThrow(()-> new ResourceNotFoundException("Booking with booking group code not found"));
+            if(!carPackageBooking.getUser().getUid().equals(uid)) {
+                throw new UnAuthorizedAccessException("This booking does not belong to the user");
+            }
+            // Check if already cancelled
+            if (carPackageBooking.getStatus() == BookingStatus.CANCELLED || carPackageBooking.getStatus() == BookingStatus.REJECTED || carPackageBooking.getStatus() == BookingStatus.EXPIRED)
+                throw new InvalidRequestException("This booking has already been cancelled or rejected by admin");
+            // Cancel only if confirmed
+            if (carPackageBooking.getStatus() != BookingStatus.CONFIRMED && carPackageBooking.getStatus() != BookingStatus.AWAITING_ADMIN_CONFIRMATION && carPackageBooking.getStatus() != BookingStatus.AWAITING_CUSTOMER_PAYMENT)
+                throw new InvalidRequestException("Only paid rooms can be cancelled");
+            if (carPackageBooking.getStatus() == BookingStatus.AWAITING_CUSTOMER_PAYMENT && LocalDateTime.now().isAfter(carPackageBooking.getExpiryAt()))
+                throw new InvalidRequestException("Your booking request has expired");
+            List<CarPackageBookingPayments> bookingPayments = carPackageBooking.getCarPackageBookingPayments();
+            BookingStatus initialBookingStatus = carPackageBooking.getStatus();
+            // Update booking group status
+            carPackageBooking.setStatus(BookingStatus.CANCELLED);
+            carPackageBookingRepo.save(carPackageBooking);
+            // Save cancellation reason (if provided)
+            CarPackageCancellationLog logEntry = CarPackageCancellationLog.builder()
+                    .carPackageBooking(carPackageBooking)
+                    .cancelledBy(uid)
+                    .reason(cancelCarPackageBookingRequest.getCancelReason())
+                    .cancelledAt(LocalDateTime.now())
+                    .build();
+            carPackageCancellationLogRepo.save(logEntry);
+            //issue refund and keep entries
+            double refundAmount = 0.0;
+            boolean eligibleForRefund = true;
+            if (initialBookingStatus == BookingStatus.CONFIRMED) {
+                /* Currently the refund policy is full refund if canceled on or before 10 days, this rule applies to only confirm bookings*/
+                eligibleForRefund = LocalDate.now().isBefore(carPackageBooking.getJourneyStartDate().minusDays(FULL_CAR_PACKAGE_REFUND_LIMIT));
+                if (eligibleForRefund) {
+                    log.info("Issuing refund for full amount and booking code: {}", carPackageBooking.getBookingGroupCode());
+                    List<CarPackageRefund> carPackageRefunds = new ArrayList<>();
+                    for(CarPackageBookingPayments carPackageBookingPayment : bookingPayments) {
+                        //todo:work around if one refund got some issue stop or retry
+                        Refund refund = razorpayUtil.createRefund((int) carPackageBookingPayment.getAmount() * 100, carPackageBookingPayment.getRazorpayPaymentId(), "CAR-PACKAGE");
+                        CarPackageRefund carPackageRefund = new CarPackageRefund();
+                        carPackageRefund.setBookingGroupCode(carPackageBooking.getBookingGroupCode());
+                        carPackageRefund.setRazorpayPaymentId(carPackageBookingPayment.getRazorpayPaymentId());
+                        carPackageRefund.setRazorpayRefundId(refund.get("id"));
+                        carPackageRefund.setRefundAmount(carPackageBookingPayment.getAmount());
+                        carPackageRefund.setStatus(RefundStatus.INITIATED);
+                        carPackageRefunds.add(carPackageRefund);
+                        refundAmount += carPackageBookingPayment.getAmount();
+                    }
+                    carPackageRefundRepo.saveAll(carPackageRefunds);
+                } else
+                    log.info("No refund for booking code: {}, exceeded refund limit", carPackageBooking.getBookingGroupCode());
+            } else {
+                log.info("Issuing refund for token amount and booking code: {}", carPackageBooking.getBookingGroupCode());
+                List<CarPackageRefund> carPackageRefunds = new ArrayList<>();
+                for(CarPackageBookingPayments carPackageBookingPayment : bookingPayments) {
+                    if (carPackageBookingPayment.getPaymentType() == PaymentType.TOKEN) {
+                        Refund refund = razorpayUtil.createRefund((int) carPackageBookingPayment.getAmount() * 100, carPackageBookingPayment.getRazorpayPaymentId(), "CAR-PACKAGE");
+                        CarPackageRefund carPackageRefund = new CarPackageRefund();
+                        carPackageRefund.setBookingGroupCode(carPackageBooking.getBookingGroupCode());
+                        carPackageRefund.setRazorpayPaymentId(carPackageBookingPayment.getRazorpayPaymentId());
+                        carPackageRefund.setRazorpayRefundId(refund.get("id"));
+                        carPackageRefund.setRefundAmount(carPackageBookingPayment.getAmount());
+                        carPackageRefund.setStatus(RefundStatus.INITIATED);
+                        carPackageRefunds.add(carPackageRefund);
+                        refundAmount += carPackageBookingPayment.getAmount();
+                    }
+                }
+                carPackageRefundRepo.saveAll(carPackageRefunds);
+            }
+            //send notification
+            sendCarPackageBookingCancellationNotification(carPackageBooking, eligibleForRefund, refundAmount);
+        } catch (InvalidRequestException | UnAuthorizedAccessException e) {
+            log.error("Error cancelling booking: {}", e.getMessage());
+            throw e;
+        } catch (RazorpayException e) {
+            //todo: need check how to determine if the wallet balance is low
+            log.error("Razorpay refund creation failed: {}", e.getMessage());
+            throw new PaymentProcessingException(e.getMessage());
+        } catch (Exception e) {
+            log.error("UnexpectedError cancelling booking: {}", e.getMessage());
+            throw new CarPackageBookingCreationException("Unexpected error cancelling booking");
+        }
+    }
+
+    private void sendCarPackageBookingCancellationNotification(CarPackageBooking carPackageBooking, boolean eligibleForRefund, double refundAmount) {
+        CarPackage carPackage = carPackageBooking.getCarPackageSeasonPrice().getCarPackageCarType().getCarPackage();
+        CarPackageBookingCancellationEmailDTO carPackageCancellationEmailDTO = new CarPackageBookingCancellationEmailDTO();
+        carPackageCancellationEmailDTO.setBookingId(carPackageBooking.getBookingGroupCode());
+        carPackageCancellationEmailDTO.setPackageTitle(carPackage.getTitle());
+        carPackageCancellationEmailDTO.setDestination(carPackage.getDestination().getName() + ", " + carPackage.getDestination().getState());
+        carPackageCancellationEmailDTO.setStartDate(carPackageBooking.getJourneyStartDate());
+        carPackageCancellationEmailDTO.setEligibleForRefund(eligibleForRefund);
+        carPackageCancellationEmailDTO.setRefundAmount(refundAmount);
+        User customer = carPackageBooking.getUser();
+        NotificationDTO notificationDTO = new NotificationDTO();
+        if(customer != null) {
+            notificationDTO.setReceiverName(customer.getName());
+            notificationDTO.setEmail(customer.getEmail());
+            notificationDTO.setMobileNumber(customer.getPhoneNumber());
+            notificationDTO.setNotificationEventType(NotificationEventType.CAR_PACKAGE_CANCELLED);
+            Map<String, Object> payloadMap = mapper.convertValue(carPackageCancellationEmailDTO, new TypeReference<>() {
+            });
+            notificationDTO.setPayload(payloadMap);
+            notificationPublisher.publishNotification(notificationDTO);
+        } else
+            log.error("Could not find customer details while sending car package booking cancellation notification");
     }
 }

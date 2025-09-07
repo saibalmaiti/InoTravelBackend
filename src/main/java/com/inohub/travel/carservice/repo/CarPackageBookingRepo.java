@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface CarPackageBookingRepo extends JpaRepository<CarPackageBooking, Long> {
@@ -19,4 +20,6 @@ public interface CarPackageBookingRepo extends JpaRepository<CarPackageBooking, 
     Page<CarPackageBooking> findByUserAndStatusIn(User user, List<BookingStatus> status, Pageable pageable);
 
     Page<CarPackageBooking> findByUser(User user, Pageable pageable);
+
+    Optional<CarPackageBooking> findByBookingGroupCode(String bookingGroupCode);
 }

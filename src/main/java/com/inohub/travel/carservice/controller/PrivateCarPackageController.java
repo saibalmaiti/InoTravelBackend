@@ -1,5 +1,6 @@
 package com.inohub.travel.carservice.controller;
 
+import com.inohub.travel.carservice.dto.CancelCarPackageBookingRequest;
 import com.inohub.travel.carservice.dto.CarPackageBookingResponse;
 import com.inohub.travel.carservice.dto.CombinedCarPackageBookingResponseDTO;
 import com.inohub.travel.carservice.dto.CreateCarPackageBookingDTO;
@@ -45,17 +46,25 @@ public class PrivateCarPackageController {
                 "paidAt", paidAt));
     }
 
-    @GetMapping("/get-car-package-booking")
+    @GetMapping("/car-package-booking/get-all")
     public ResponseEntity<PaginatedResponse<CombinedCarPackageBookingResponseDTO>> getAllBookingsOfUser(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size, @RequestParam(required = false) List<BookingStatus> statuses) {
         String uid = getTokenUid();
         log.info("Getting car package bookings for user: {}", uid);
         return ResponseEntity.ok().body(privateCarPackageService.getAllBookingsOfUser(uid, page, size, statuses));
     }
 
+    @PostMapping("/car-package-booking/cancel")
+    public ResponseEntity<Map<String, String>> cancelCarPackageBookings(@RequestBody @Valid CancelCarPackageBookingRequest cancelCarPackageBookingRequest) {
+        String uid = getTokenUid();
+        log.info("Cancel car package booking: {} by {}", cancelCarPackageBookingRequest.getBookingGroupCode(), uid);
+        privateCarPackageService.cancelCarPackageBooking(cancelCarPackageBookingRequest, uid);
+        return ResponseEntity.ok(Map.of("message", "Car package booking cancelled successfully"));
+
+    }
+
     private String getTokenUid() {
         SecurityContext securityContext = SecurityContextHolder.getContext();
         return securityContext.getAuthentication().getPrincipal().toString();
     }
-
 
 }

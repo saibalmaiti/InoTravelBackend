@@ -4,6 +4,7 @@ import com.inohub.travel.adminservice.dto.AdminHotelCancelNotificationDTO;
 import com.inohub.travel.adminservice.dto.CarPackageBookingPaymentRequestDTO;
 import com.inohub.travel.adminservice.dto.HotelBookingPaymentRequestDTO;
 import com.inohub.travel.carservice.dto.CarPackageBookingConfirmationNotificationDTO;
+import com.inohub.travel.carservice.entity.CarPackageBookingCancellationEmailDTO;
 import com.inohub.travel.common.enums.NotificationEventType;
 import com.inohub.travel.common.enums.RefundStatus;
 import com.inohub.travel.hotelservice.dto.BookingCancellationEmailDTO;
@@ -165,6 +166,13 @@ public class NotificationSubscriber {
                 thymeleafContext.setVariable("query", carPackageConfirmationDTO);
                 thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
                 body = templateEngine.process("car-package-booking-confirmation", thymeleafContext);
+                break;
+            case CAR_PACKAGE_CANCELLED:
+                CarPackageBookingCancellationEmailDTO carPackageCancellationEmailDTO = objectMapper.convertValue(notificationDTO.getPayload(), CarPackageBookingCancellationEmailDTO.class);
+                subject = "Your Car Package Booking Has Been Cancelled – Check Refund Eligibility";
+                thymeleafContext.setVariable("query", carPackageCancellationEmailDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("car-package-booking-cancelled", thymeleafContext);
                 break;
             default:
                 log.error("Unknown event type: {}", eventType);
