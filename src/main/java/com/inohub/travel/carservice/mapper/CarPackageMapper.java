@@ -3,10 +3,14 @@ package com.inohub.travel.carservice.mapper;
 import com.inohub.travel.carservice.dto.*;
 import com.inohub.travel.carservice.entity.*;
 import com.inohub.travel.common.entity.Destination;
+import com.inohub.travel.hotelservice.entity.HotelBookingPayment;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Mapper(componentModel = "spring")
 public interface CarPackageMapper {
@@ -54,4 +58,31 @@ public interface CarPackageMapper {
     @Mapping(target = "packageId", source = "id")
     CarPackageDetailsListResponse toCarPackageDetailsListResponse(CarPackage carPackage);
 
+    CarPackageBookingPaymentDTO toCarPackageBookingPaymentDTO(CarPackageBookingPayments carPackageBookingPayments);
+
+    default CombinedCarPackageBookingResponseDTO toCombinedCarPackageBookingResponseDto(CarPackageBooking carPackageBooking){
+        CarPackage carPackage = carPackageBooking.getCarPackageSeasonPrice().getCarPackageCarType().getCarPackage();
+        CarType carType = carPackageBooking.getCarPackageSeasonPrice().getCarPackageCarType().getCarType();
+        List<CarPackageBookingPayments> payments = carPackageBooking.getCarPackageBookingPayments();
+        CombinedCarPackageBookingResponseDTO responseDTO = new CombinedCarPackageBookingResponseDTO();
+        responseDTO.setCarPackageName(carPackage.getTitle());
+        responseDTO.setCarType(carType.getCarType().name());
+        responseDTO.setCarModel(carType.getCarName());
+        responseDTO.setBookingGroupCode(carPackageBooking.getBookingGroupCode());
+        responseDTO.setTotalPrice(carPackageBooking.getTotalPrice());
+        responseDTO.setPickUpLocation(carPackage.getPickupLocation());
+        responseDTO.setDestination(carPackage.getDestination());
+        responseDTO.setStatus(carPackageBooking.getStatus());
+        responseDTO.setExpiredAt(carPackageBooking.getExpiryAt());
+        List<CarPackageBookingPaymentDTO> paymentDTOS = payments.stream().map(this::toCarPackageBookingPaymentDTO).toList();
+        LocalDateTime latestPaidAt = payments.stream()
+                .map(CarPackageBookingPayments::getPaidAt)
+                .filter(Objects::nonNull)
+                .max(LocalDateTime::compareTo)
+                .orElse(null);
+        responseDTO.setPaidAt(latestPaidAt);
+        responseDTO.setPayments(paymentDTOS);
+        //todo:need to add driver details
+        return responseDTO;
+    }
 }

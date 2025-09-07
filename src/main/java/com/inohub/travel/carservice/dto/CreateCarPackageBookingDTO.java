@@ -14,8 +14,6 @@ public class CreateCarPackageBookingDTO {
     @NotNull
     private Long seasonId;
     @NotNull
-    private String uid;
-    @NotNull
     private LocalDate journeyStartDate;
 
 

@@ -2,6 +2,9 @@ package com.inohub.travel.carservice.repo;
 
 import com.inohub.travel.carservice.entity.CarPackageBooking;
 import com.inohub.travel.common.enums.BookingStatus;
+import com.inohub.travel.profileservice.entity.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -12,4 +15,8 @@ public interface CarPackageBookingRepo extends JpaRepository<CarPackageBooking, 
     long countPackageBookingByStatus(BookingStatus status);
 
     List<CarPackageBooking> findAllByStatus(BookingStatus status);
+
+    Page<CarPackageBooking> findByUserAndStatusIn(User user, List<BookingStatus> status, Pageable pageable);
+
+    Page<CarPackageBooking> findByUser(User user, Pageable pageable);
 }

@@ -1,18 +1,24 @@
 package com.inohub.travel.carservice.controller;
 
 import com.inohub.travel.carservice.dto.CarPackageBookingResponse;
+import com.inohub.travel.carservice.dto.CombinedCarPackageBookingResponseDTO;
 import com.inohub.travel.carservice.dto.CreateCarPackageBookingDTO;
 import com.inohub.travel.carservice.service.PrivateCarPackageService;
+import com.inohub.travel.common.dto.PaginatedResponse;
 import com.inohub.travel.common.dto.PaymentConfirmationRequest;
+import com.inohub.travel.common.enums.BookingStatus;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -27,7 +33,8 @@ public class PrivateCarPackageController {
     @PostMapping("/car-package-booking")
     public ResponseEntity<CarPackageBookingResponse> createCarPackageBooking(@RequestBody @Valid CreateCarPackageBookingDTO createCarPackageBookingDTO) {
         log.info("Create car package booking dto: {}", createCarPackageBookingDTO);
-        return ResponseEntity.ok(privateCarPackageService.createCarPackageBooking(createCarPackageBookingDTO));
+        String uid = getTokenUid();
+        return ResponseEntity.ok(privateCarPackageService.createCarPackageBooking(createCarPackageBookingDTO, uid));
     }
 
     @PostMapping("/car-package-booking/confirm-payment")
@@ -38,7 +45,17 @@ public class PrivateCarPackageController {
                 "paidAt", paidAt));
     }
 
+    @GetMapping("/get-car-package-booking")
+    public ResponseEntity<PaginatedResponse<CombinedCarPackageBookingResponseDTO>> getAllBookingsOfUser(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size, @RequestParam(required = false) List<BookingStatus> statuses) {
+        String uid = getTokenUid();
+        log.info("Getting car package bookings for user: {}", uid);
+        return ResponseEntity.ok().body(privateCarPackageService.getAllBookingsOfUser(uid, page, size, statuses));
+    }
 
+    private String getTokenUid() {
+        SecurityContext securityContext = SecurityContextHolder.getContext();
+        return securityContext.getAuthentication().getPrincipal().toString();
+    }
 
 
 }

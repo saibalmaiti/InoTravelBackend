@@ -4,21 +4,22 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.inohub.travel.carservice.dto.CarPackageBookingConfirmationNotificationDTO;
 import com.inohub.travel.carservice.dto.CarPackageBookingResponse;
+import com.inohub.travel.carservice.dto.CombinedCarPackageBookingResponseDTO;
 import com.inohub.travel.carservice.dto.CreateCarPackageBookingDTO;
 import com.inohub.travel.carservice.entity.*;
+import com.inohub.travel.carservice.mapper.CarPackageMapper;
 import com.inohub.travel.carservice.repo.CarPackageBookingPaymentsRepo;
 import com.inohub.travel.carservice.repo.CarPackageBookingRepo;
 import com.inohub.travel.carservice.repo.CarPackageSeasonPriceRepo;
+import com.inohub.travel.common.dto.PaginatedResponse;
 import com.inohub.travel.common.dto.PaymentConfirmationRequest;
 import com.inohub.travel.common.enums.BookingStatus;
 import com.inohub.travel.common.enums.NotificationEventType;
 import com.inohub.travel.common.enums.PaymentStatus;
 import com.inohub.travel.common.enums.PaymentType;
-import com.inohub.travel.common.exception.CarPackageBookingCreationException;
-import com.inohub.travel.common.exception.InvalidRequestException;
-import com.inohub.travel.common.exception.PaymentProcessingException;
-import com.inohub.travel.common.exception.ResourceNotFoundException;
+import com.inohub.travel.common.exception.*;
 import com.inohub.travel.common.util.RazorpayUtil;
+import com.inohub.travel.hotelservice.dto.CombinedBookingResponseDTO;
 import com.inohub.travel.notificationservice.dto.NotificationDTO;
 import com.inohub.travel.notificationservice.pubsub.NotificationPublisher;
 import com.inohub.travel.profileservice.entity.User;
@@ -29,11 +30,16 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Map;
 
 import static com.inohub.travel.common.constants.AppConstants.*;
@@ -50,12 +56,13 @@ public class PrivateCarPackageService {
 
     private final ObjectMapper mapper;
     private final NotificationPublisher notificationPublisher;
+    private final CarPackageMapper carPackageMapper;
 
     @Transactional
-    public CarPackageBookingResponse createCarPackageBooking(CreateCarPackageBookingDTO createCarPackageBookingDTO) {
+    public CarPackageBookingResponse createCarPackageBooking(CreateCarPackageBookingDTO createCarPackageBookingDTO, String uid) {
         try {
             CarPackageSeasonPrice carPackageSeasonPrice = carPackageSeasonPriceRepo.findById(createCarPackageBookingDTO.getSeasonId()).orElseThrow(() -> new IllegalArgumentException("No valid package or price found"));
-            User user = userRepo.findById(createCarPackageBookingDTO.getUid()).orElseThrow(() -> new IllegalArgumentException("No valid user found"));
+            User user = userRepo.findById(uid).orElseThrow(() -> new IllegalArgumentException("No valid user found"));
             if (createCarPackageBookingDTO.getJourneyStartDate().isBefore(LocalDate.now().plusDays(1)))
                 throw new IllegalArgumentException("Journey start date cannot be before " + LocalDate.now().plusDays(1));
             LocalDate journeyStartDate = createCarPackageBookingDTO.getJourneyStartDate();
@@ -219,4 +226,26 @@ public class PrivateCarPackageService {
             log.error("Could not find customer details while sending car package booking/request confirmation notification");
     }
 
+    public PaginatedResponse<CombinedCarPackageBookingResponseDTO> getAllBookingsOfUser(String uid, int page, int size, List<BookingStatus> statuses) {
+        Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<CarPackageBooking> carPackageBookings;
+        User user = userRepo.findById(uid).orElseThrow(()-> new UserDoesnotExistsException("User not found"));
+        if (statuses != null) {
+            carPackageBookings = carPackageBookingRepo.findByUserAndStatusIn(user, statuses, pageable);
+        }
+        else {
+            carPackageBookings = carPackageBookingRepo.findByUser(user, pageable);
+        }
+        if (carPackageBookings.isEmpty()) throw new ResourceNotFoundException("No booking found under user");
+        List<CombinedCarPackageBookingResponseDTO> content = carPackageBookings.getContent().stream().map(carPackageMapper::toCombinedCarPackageBookingResponseDto).toList();
+        PaginatedResponse<CombinedCarPackageBookingResponseDTO> response = new PaginatedResponse<>();
+        response.setContent(content);
+        response.setPageNumber(page);
+        response.setPageSize(size);
+        response.setTotalElements(carPackageBookings.getTotalElements());
+        response.setTotalPages(carPackageBookings.getTotalPages());
+        response.setLast(carPackageBookings.isLast());
+        return response;
+    }
 }
