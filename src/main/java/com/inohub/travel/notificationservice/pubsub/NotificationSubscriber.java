@@ -1,5 +1,6 @@
 package com.inohub.travel.notificationservice.pubsub;
 
+import com.inohub.travel.adminservice.dto.AdminCarPackageCancelNotificationDTO;
 import com.inohub.travel.adminservice.dto.AdminHotelCancelNotificationDTO;
 import com.inohub.travel.adminservice.dto.CarPackageBookingPaymentRequestDTO;
 import com.inohub.travel.adminservice.dto.HotelBookingPaymentRequestDTO;
@@ -173,6 +174,13 @@ public class NotificationSubscriber {
                 thymeleafContext.setVariable("query", carPackageCancellationEmailDTO);
                 thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
                 body = templateEngine.process("car-package-booking-cancelled", thymeleafContext);
+                break;
+            case CAR_PACKAGE_CANCELLED_BY_ADMIN:
+                AdminCarPackageCancelNotificationDTO adminCancelNotificationDTO = objectMapper.convertValue(notificationDTO.getPayload(), AdminCarPackageCancelNotificationDTO.class);
+                subject = "We’re Sorry, Your Car Package Booking Request Couldn’t Be Fulfilled | Booking " + adminCancelNotificationDTO.getBookingId();
+                thymeleafContext.setVariable("query", adminCancelNotificationDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("car-package-booking-admin-rejection", thymeleafContext);
                 break;
             default:
                 log.error("Unknown event type: {}", eventType);

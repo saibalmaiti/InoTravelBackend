@@ -41,6 +41,13 @@ public class AdminCarPackageBookingController {
         return ResponseEntity.ok().body("Car package booking confirmation successful");
     }
 
+    @PostMapping("/{bookingId}/cancel")
+    public ResponseEntity<?> cancelBooking(@PathVariable long bookingId, @RequestParam String reason) {
+        log.info("Canceling car package booking {} by {}", bookingId, getTokenUid());
+        adminCarPackageBookingService.cancelBooking(bookingId, reason, getTokenUid());
+        return ResponseEntity.ok().body("Car package booking cancel successful");
+    }
+
     private String getTokenUid() {
         SecurityContext securityContext = SecurityContextHolder.getContext();
         return securityContext.getAuthentication().getPrincipal().toString();

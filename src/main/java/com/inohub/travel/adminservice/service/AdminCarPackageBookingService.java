@@ -2,19 +2,20 @@ package com.inohub.travel.adminservice.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.inohub.travel.adminservice.dto.AdminCarPackageCancelNotificationDTO;
 import com.inohub.travel.adminservice.dto.AwaitingCarPackageBookingDTO;
 import com.inohub.travel.adminservice.dto.CarPackageBookingPaymentRequestDTO;
 import com.inohub.travel.adminservice.dto.HotelBookingPaymentRequestDTO;
 import com.inohub.travel.adminservice.mapper.AwaitingCarPackageBookingMapper;
-import com.inohub.travel.carservice.entity.CarPackage;
-import com.inohub.travel.carservice.entity.CarPackageBooking;
-import com.inohub.travel.carservice.entity.CarPackageBookingPayments;
-import com.inohub.travel.carservice.entity.CarType;
+import com.inohub.travel.carservice.entity.*;
 import com.inohub.travel.carservice.repo.CarPackageBookingPaymentsRepo;
 import com.inohub.travel.carservice.repo.CarPackageBookingRepo;
+import com.inohub.travel.carservice.repo.CarPackageCancellationLogRepo;
+import com.inohub.travel.carservice.repo.CarPackageRefundRepo;
 import com.inohub.travel.common.enums.BookingStatus;
 import com.inohub.travel.common.enums.PaymentStatus;
 import com.inohub.travel.common.enums.PaymentType;
+import com.inohub.travel.common.enums.RefundStatus;
 import com.inohub.travel.common.exception.BookingAlreadyConfirmed;
 import com.inohub.travel.common.exception.BookingProcessingException;
 import com.inohub.travel.common.exception.PaymentProcessingException;
@@ -26,6 +27,7 @@ import com.inohub.travel.notificationservice.pubsub.NotificationPublisher;
 import com.inohub.travel.profileservice.entity.User;
 import com.razorpay.Order;
 import com.razorpay.RazorpayException;
+import com.razorpay.Refund;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,8 +38,7 @@ import java.util.List;
 import java.util.Map;
 
 import static com.inohub.travel.common.constants.AppConstants.FINAL_BOOKING_EXPIRY_DURATION;
-import static com.inohub.travel.common.enums.NotificationEventType.CAR_PACKAGE_FINAL_PAYMENT_REQUEST;
-import static com.inohub.travel.common.enums.NotificationEventType.HOTEL_BOOKING_FINAL_PAYMENT_REQUEST;
+import static com.inohub.travel.common.enums.NotificationEventType.*;
 
 @Slf4j
 @Service
@@ -49,6 +50,8 @@ public class AdminCarPackageBookingService {
     private final CarPackageBookingPaymentsRepo carPackageBookingPaymentsRepo;
     private final ObjectMapper mapper;
     private final NotificationPublisher notificationPublisher;
+    private final CarPackageCancellationLogRepo carPackageCancellationLogRepo;
+    private final CarPackageRefundRepo carPackageRefundRepo;
 
     public long countAwaitingCarPackageBookings() {
         return carPackageBookingRepo.countPackageBookingByStatus(BookingStatus.AWAITING_ADMIN_CONFIRMATION);
@@ -121,5 +124,73 @@ public class AdminCarPackageBookingService {
         }
         else
             log.error("Could not find customer details while sending car package final payment request notification");
+    }
+
+    @Transactional
+    public void cancelBooking(long bookingId, String reason, String tokenUid) {
+        try {
+            CarPackageBooking carPackageBooking = carPackageBookingRepo.findById(bookingId).orElseThrow(()-> new ResourceNotFoundException("Car package booking not found"));
+            if (!BookingStatus.AWAITING_ADMIN_CONFIRMATION.equals(carPackageBooking.getStatus()))
+                throw new BookingAlreadyConfirmed("This booking has already been processed");
+            CarPackageBookingPayments carPackageBookingPayments = carPackageBooking.getCarPackageBookingPayments().stream().filter(p -> p.getPaymentType() == PaymentType.TOKEN).findFirst().orElse(null);
+            //update the bookings and ledger
+            carPackageBooking.setStatus(BookingStatus.REJECTED);
+            carPackageBookingRepo.save(carPackageBooking);
+            CarPackageCancellationLog logEntry = CarPackageCancellationLog.builder()
+                    .carPackageBooking(carPackageBooking)
+                    .cancelledBy(tokenUid)
+                    .reason(reason)
+                    .cancelledAt(LocalDateTime.now())
+                    .build();
+            carPackageCancellationLogRepo.save(logEntry);
+            CarPackageRefund carPackageRefund = null;
+            if (carPackageBookingPayments == null)
+                log.error("Could not find token payment details for booking id {}", bookingId);
+            else {
+                Refund refund = razorpayUtil.createRefund((int) carPackageBookingPayments.getAmount() * 100, carPackageBookingPayments.getRazorpayPaymentId(), "CAR-PACKAGE");
+                carPackageRefund = new CarPackageRefund();
+                carPackageRefund.setBookingGroupCode(carPackageBooking.getBookingGroupCode());
+                carPackageRefund.setRazorpayPaymentId(carPackageBookingPayments.getRazorpayPaymentId());
+                carPackageRefund.setRazorpayRefundId(refund.get("id"));
+                carPackageRefund.setRefundAmount(carPackageBookingPayments.getAmount());
+                carPackageRefund.setStatus(RefundStatus.INITIATED);
+                carPackageRefundRepo.save(carPackageRefund);
+            }
+            //send notification
+            sendRejectedCarPackageBookingNotification(carPackageBooking, carPackageRefund);
+        } catch (RazorpayException e) {
+            //todo: need check how to determine if the wallet balance is low
+            log.error("Razorpay refund creation failed: {}", e.getMessage());
+            throw new PaymentProcessingException(e.getMessage());
+        } catch (Exception e) {
+            log.error("UnexpectedError cancelling booking: {}", e.getMessage());
+            throw new BookingProcessingException("Unexpected error rejecting car package booking");
+        }
+    }
+
+    private void sendRejectedCarPackageBookingNotification(CarPackageBooking carPackageBooking, CarPackageRefund carPackageRefund) {
+        CarPackage carPackage = carPackageBooking.getCarPackageSeasonPrice().getCarPackageCarType().getCarPackage();
+        User customerUser = carPackageBooking.getUser();
+        AdminCarPackageCancelNotificationDTO adminCancelNotificationDTO = new AdminCarPackageCancelNotificationDTO();
+        adminCancelNotificationDTO.setBookingId(carPackageBooking.getBookingGroupCode());
+        adminCancelNotificationDTO.setPackageName(carPackage.getTitle());
+        adminCancelNotificationDTO.setDestination(carPackage.getDestination().getName() + ", " + carPackage.getDestination().getState());
+        adminCancelNotificationDTO.setDurationDays(carPackage.getDurationDays());
+        adminCancelNotificationDTO.setStartDate(carPackageBooking.getJourneyStartDate());
+        if(carPackageRefund != null)
+            adminCancelNotificationDTO.setRefundAmount(carPackageRefund.getRefundAmount());
+        NotificationDTO notificationDTO = new NotificationDTO();
+        if (customerUser != null) {
+            notificationDTO.setReceiverName(customerUser.getName());
+            notificationDTO.setEmail(customerUser.getEmail());
+            notificationDTO.setMobileNumber(customerUser.getPhoneNumber());
+            notificationDTO.setNotificationEventType(CAR_PACKAGE_CANCELLED_BY_ADMIN);
+            Map<String, Object> payloadMap = mapper.convertValue(adminCancelNotificationDTO, new TypeReference<>() {});
+            notificationDTO.setPayload(payloadMap);
+            notificationPublisher.publishNotification(notificationDTO);
+        }
+        else
+            log.error("Could not find customer details while sending hotel request rejection notification");
+
     }
 }
