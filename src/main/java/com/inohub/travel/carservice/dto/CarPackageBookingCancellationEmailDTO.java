@@ -1,4 +1,4 @@
-package com.inohub.travel.carservice.entity;
+package com.inohub.travel.carservice.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

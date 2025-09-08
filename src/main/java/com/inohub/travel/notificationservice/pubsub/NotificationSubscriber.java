@@ -5,13 +5,13 @@ import com.inohub.travel.adminservice.dto.AdminHotelCancelNotificationDTO;
 import com.inohub.travel.adminservice.dto.CarPackageBookingPaymentRequestDTO;
 import com.inohub.travel.adminservice.dto.HotelBookingPaymentRequestDTO;
 import com.inohub.travel.carservice.dto.CarPackageBookingConfirmationNotificationDTO;
-import com.inohub.travel.carservice.entity.CarPackageBookingCancellationEmailDTO;
+import com.inohub.travel.carservice.dto.CarPackageBookingCancellationEmailDTO;
+import com.inohub.travel.carservice.dto.CarPackageRefundEmailDTO;
 import com.inohub.travel.common.enums.NotificationEventType;
 import com.inohub.travel.common.enums.RefundStatus;
 import com.inohub.travel.hotelservice.dto.BookingCancellationEmailDTO;
 import com.inohub.travel.hotelservice.dto.BookingConfirmationEmailDTO;
 import com.inohub.travel.hotelservice.dto.HotelRefundDTO;
-import com.inohub.travel.hotelservice.entity.HotelRefund;
 import com.inohub.travel.notificationservice.dto.NotificationDTO;
 import com.inohub.travel.notificationservice.service.EmailSenderService;
 import com.inohub.travel.userquery.dto.ResponseUserQueryDTO;
@@ -181,6 +181,15 @@ public class NotificationSubscriber {
                 thymeleafContext.setVariable("query", adminCancelNotificationDTO);
                 thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
                 body = templateEngine.process("car-package-booking-admin-rejection", thymeleafContext);
+                break;
+            case CAR_PACKAGE_REFUND_COMPLETED:
+                CarPackageRefundEmailDTO carPackageRefundEmailDTO = objectMapper.convertValue(notificationDTO.getPayload(), CarPackageRefundEmailDTO.class);
+                subject = "Refund Processed – Booking " + carPackageRefundEmailDTO.getBookingGroupCode() + " | Ino Travels";
+                thymeleafContext.setVariable("query", carPackageRefundEmailDTO);
+                thymeleafContext.setVariable("isSuccess", carPackageRefundEmailDTO.getStatus().equals(RefundStatus.COMPLETED));
+                thymeleafContext.setVariable("isPartialFail", carPackageRefundEmailDTO.getStatus().equals(RefundStatus.PARTIALLY_FAILED));
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("refund-completed", thymeleafContext);
                 break;
             default:
                 log.error("Unknown event type: {}", eventType);

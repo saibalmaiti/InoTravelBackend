@@ -1,9 +1,6 @@
 package com.inohub.travel.carservice.controller;
 
-import com.inohub.travel.carservice.dto.CancelCarPackageBookingRequest;
-import com.inohub.travel.carservice.dto.CarPackageBookingResponse;
-import com.inohub.travel.carservice.dto.CombinedCarPackageBookingResponseDTO;
-import com.inohub.travel.carservice.dto.CreateCarPackageBookingDTO;
+import com.inohub.travel.carservice.dto.*;
 import com.inohub.travel.carservice.service.PrivateCarPackageService;
 import com.inohub.travel.common.dto.PaginatedResponse;
 import com.inohub.travel.common.dto.PaymentConfirmationRequest;
@@ -61,6 +58,12 @@ public class PrivateCarPackageController {
         return ResponseEntity.ok(Map.of("message", "Car package booking cancelled successfully"));
 
     }
+    @GetMapping("/car-package-booking/{bookingCode}/refund-status")
+    public  ResponseEntity<CancelStatusResponse> refundStatus(@PathVariable String bookingCode) {
+        String uid = getTokenUid();
+        return ResponseEntity.ok().body(privateCarPackageService.getRefundStatus(uid, bookingCode));
+    }
+
 
     private String getTokenUid() {
         SecurityContext securityContext = SecurityContextHolder.getContext();

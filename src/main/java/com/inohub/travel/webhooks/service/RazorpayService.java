@@ -50,16 +50,19 @@ public class RazorpayService {
 
             JsonNode notes = refund.get("notes");
             String bookingType = "";
+            RefundStatus refundStatus;
             if (notes != null)
                 bookingType = notes.has("bookingType") ? notes.get("bookingType").asText() : "";
             switch (bookingType) {
                 case "HOTEL":
                     log.info("Processing HOTEL refund event");
-                    RefundStatus refundStatus = "processed".equalsIgnoreCase(status) ? RefundStatus.COMPLETED : RefundStatus.FAILED;
+                    refundStatus = "processed".equalsIgnoreCase(status) ? RefundStatus.COMPLETED : RefundStatus.FAILED;
                     privateRoomBookingService.updateRefundStatus(refundId, paymentId, refundStatus, failureReason);
                     break;
-                case "CAR":
+                case "CAR-PACKAGE":
                     log.info("Processing CAR refund event");
+                    refundStatus = "processed".equalsIgnoreCase(status) ? RefundStatus.COMPLETED : RefundStatus.FAILED;
+                    privateCarPackageService.updateRefundStatus(refundId, paymentId, refundStatus, failureReason);
                     break;
                 default:
                     log.error("booking type not found dropping refund event: {}", payload);

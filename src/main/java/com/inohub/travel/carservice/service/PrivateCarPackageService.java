@@ -11,8 +11,9 @@ import com.inohub.travel.common.dto.PaymentConfirmationRequest;
 import com.inohub.travel.common.enums.*;
 import com.inohub.travel.common.exception.*;
 import com.inohub.travel.common.util.RazorpayUtil;
-import com.inohub.travel.hotelservice.dto.CombinedBookingResponseDTO;
-import com.inohub.travel.hotelservice.entity.BookingCancellationLog;
+import com.inohub.travel.hotelservice.dto.HotelRefundDTO;
+import com.inohub.travel.hotelservice.entity.BookingGroup;
+import com.inohub.travel.hotelservice.entity.HotelRefund;
 import com.inohub.travel.notificationservice.dto.NotificationDTO;
 import com.inohub.travel.notificationservice.pubsub.NotificationPublisher;
 import com.inohub.travel.profileservice.entity.User;
@@ -37,6 +38,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collector;
 
 import static com.inohub.travel.common.constants.AppConstants.*;
 
@@ -354,5 +357,185 @@ public class PrivateCarPackageService {
             notificationPublisher.publishNotification(notificationDTO);
         } else
             log.error("Could not find customer details while sending car package booking cancellation notification");
+    }
+
+    public CancelStatusResponse getRefundStatus(String uid, String bookingCode) {
+        CarPackageBooking carPackageBooking = carPackageBookingRepo.findByBookingGroupCode(bookingCode).orElseThrow(() -> new ResourceNotFoundException("Car package booking not found"));
+        if(!carPackageBooking.getUser().getUid().equals(uid))
+            throw new UnAuthorizedAccessException("This booking does not belong to the user");
+        if (carPackageBooking.getStatus() != BookingStatus.CANCELLED && carPackageBooking.getStatus() != BookingStatus.REJECTED)
+            throw new InvalidRequestException("This booking is not cancelled");
+        CarPackageCancellationLog carPackageCancellationLog = carPackageCancellationLogRepo.findByCarPackageBooking(carPackageBooking).orElseThrow(()->new ResourceNotFoundException("Car Package Booking cancellation log not found"));
+        List<CarPackageRefund> carPackageRefunds = carPackageRefundRepo.findAllByBookingGroupCode(bookingCode);
+        if(carPackageRefunds == null || carPackageRefunds.isEmpty())
+            throw new ResourceNotFoundException("Car package booking refund record not found");
+        RefundStatus combinedRefundStatus = getCombinedRefundStatus(carPackageRefunds);
+        double refundAmount = 0.0;
+        double refundPending = carPackageRefunds.stream().mapToDouble(CarPackageRefund::getRefundAmount).sum();
+        double refundFailed = 0.0;
+        String failureReason = null;
+        switch (combinedRefundStatus) {
+            case COMPLETED -> {
+                refundAmount = refundPending;
+                refundPending = 0.0;
+            }
+            case PARTIALLY_COMPLETED -> {
+                refundAmount = carPackageRefunds.stream().filter(carPackageRefund -> carPackageRefund.getStatus() == RefundStatus.COMPLETED).mapToDouble(CarPackageRefund::getRefundAmount).sum();
+                refundPending -= refundAmount;
+            }
+            case PARTIALLY_FAILED -> {
+                refundAmount = carPackageRefunds.stream().filter(carPackageRefund -> carPackageRefund.getStatus() == RefundStatus.COMPLETED).mapToDouble(CarPackageRefund::getRefundAmount).sum();
+                refundFailed = carPackageRefunds.stream().filter(carPackageRefund -> carPackageRefund.getStatus() == RefundStatus.FAILED).mapToDouble(CarPackageRefund::getRefundAmount).sum();
+                refundPending = refundPending - refundAmount - refundFailed;
+                failureReason = combineFailureReasons(carPackageRefunds);
+            }
+            case FAILED -> {
+                refundFailed = refundPending;
+                refundPending = 0.0;
+                failureReason = combineFailureReasons(carPackageRefunds);
+            }
+        }
+        CancelStatusResponse cancelStatusResponse = new CancelStatusResponse();
+        cancelStatusResponse.setRefundStatus(combinedRefundStatus);
+        cancelStatusResponse.setCancelReason(carPackageCancellationLog.getReason());
+        cancelStatusResponse.setCancelAt(carPackageCancellationLog.getCancelledAt());
+        cancelStatusResponse.setRefundAmount(refundAmount);
+        cancelStatusResponse.setRefundPending(refundPending);
+        cancelStatusResponse.setRefundFailed(refundFailed);
+        cancelStatusResponse.setFailureReason(failureReason);
+        return cancelStatusResponse;
+    }
+
+    private RefundStatus getCombinedRefundStatus(List<CarPackageRefund> carPackageRefunds) {
+        RefundStatus combinedStatus;
+        boolean hasInitialized = false;
+        boolean hasCompleted = false;
+        boolean hasFailed = false;
+        for (CarPackageRefund refund : carPackageRefunds) {
+            switch (refund.getStatus()) {
+                case INITIATED:
+                    hasInitialized = true;
+                    break;
+                case COMPLETED:
+                    hasCompleted = true;
+                    break;
+                case FAILED:
+                    hasFailed = true;
+                    break;
+            }
+        }
+        if (hasFailed && !hasInitialized && !hasCompleted) {
+            combinedStatus = RefundStatus.FAILED;
+        } else if (hasCompleted && !hasInitialized && !hasFailed) {
+            combinedStatus = RefundStatus.COMPLETED;
+        } else if (hasInitialized && !hasCompleted && !hasFailed) {
+            combinedStatus = RefundStatus.INITIATED;
+        } else if (hasFailed) {
+            combinedStatus = RefundStatus.PARTIALLY_FAILED;
+        } else if (hasCompleted) {
+            combinedStatus = RefundStatus.PARTIALLY_COMPLETED;
+        } else {
+            throw new IllegalStateException("Unexpected status combination");
+        }
+        return combinedStatus;
+    }
+
+    private String combineFailureReasons(List<CarPackageRefund> carPackageRefunds) {
+        return carPackageRefunds.stream()
+                .map(CarPackageRefund::getFailureReason)
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .distinct()
+                .collect(Collector.of(
+                        ArrayList<String>::new,
+                        List::add,
+                        (left, right) -> {
+                            left.addAll(right);
+                            return left;
+                        },
+                        reasons -> {
+                            if (reasons.isEmpty()) {
+                                return "";
+                            } else if (reasons.size() == 1) {
+                                return reasons.get(0);
+                            } else if (reasons.size() == 2) {
+                                return reasons.get(0) + " and " + reasons.get(1);
+                            } else {
+                                return String.join(", ", reasons.subList(0, reasons.size() - 1))
+                                        + ", and " + reasons.get(reasons.size() - 1);
+                            }
+                        }
+                ));
+    }
+
+    public void updateRefundStatus(String refundId, String paymentId,RefundStatus refundStatus, String reason) {
+        CarPackageRefund carPackageRefund = carPackageRefundRepo.findByRazorpayRefundId(refundId).orElseThrow(() -> new ResourceNotFoundException("Refund record not found"));
+        if(!carPackageRefund.getRazorpayPaymentId().equals(paymentId))
+            throw new InvalidRequestException("Payment id mismatch");
+        carPackageRefund.setStatus(refundStatus);
+        if (reason != null)
+            carPackageRefund.setFailureReason(reason);
+        carPackageRefundRepo.save(carPackageRefund);
+        sendRefundCompleteNotification(carPackageRefund);
+    }
+
+    private void sendRefundCompleteNotification(CarPackageRefund carPackageRefund) {
+        CarPackageBooking carPackageBooking = carPackageBookingRepo.findByBookingGroupCode(carPackageRefund.getBookingGroupCode()).orElse(null);
+        if(carPackageBooking != null) {
+            List<CarPackageRefund> carPackageRefunds = carPackageRefundRepo.findAllByBookingGroupCode(carPackageRefund.getBookingGroupCode());
+            boolean allCompleted = true;
+            boolean allFailed = true;
+            boolean noInitiated = true;
+            for (CarPackageRefund refund : carPackageRefunds) {
+                RefundStatus status = refund.getStatus();
+                if (status != RefundStatus.COMPLETED)
+                    allCompleted = false;
+                if (status != RefundStatus.FAILED)
+                    allFailed = false;
+                if (status == RefundStatus.INITIATED)
+                    noInitiated = false;
+                // Early exit if all three are already false
+                if (!allCompleted && !allFailed && !noInitiated)
+                    break;
+            }
+            if(noInitiated) {
+                CarPackageRefundEmailDTO carPackageRefundEmailDTO = new CarPackageRefundEmailDTO();
+                carPackageRefundEmailDTO.setBookingGroupCode(carPackageRefund.getBookingGroupCode());
+                carPackageRefundEmailDTO.setRefundAmount(carPackageRefunds.stream().mapToDouble(CarPackageRefund::getRefundAmount).sum());
+                if(allCompleted) {
+                    log.info("Car package refund completed successfully, Booking code: {}", carPackageBooking.getBookingGroupCode());
+                    carPackageRefundEmailDTO.setStatus(RefundStatus.COMPLETED);
+                }
+                else if(allFailed) {
+                    log.error("Car package refund failed, Booking code: {}", carPackageBooking.getBookingGroupCode());
+                    carPackageRefundEmailDTO.setStatus(RefundStatus.FAILED);
+                    carPackageRefundEmailDTO.setFailureReason(combineFailureReasons(carPackageRefunds));
+                }
+                else {
+                    log.error("Car package refund partially failed, Booking code: {}", carPackageBooking.getBookingGroupCode());
+                    carPackageRefundEmailDTO.setStatus(RefundStatus.PARTIALLY_FAILED);
+                    carPackageRefundEmailDTO.setFailureReason(combineFailureReasons(carPackageRefunds));
+                    carPackageRefundEmailDTO.setFailedAmount(carPackageRefunds.stream().filter(refund -> refund.getStatus() == RefundStatus.FAILED).mapToDouble(CarPackageRefund::getRefundAmount).sum());
+                }
+                Map<String, Object> payloadMap = mapper.convertValue(carPackageRefundEmailDTO, new TypeReference<>() {
+                });
+
+                User customer = carPackageBooking.getUser();
+                if (customer != null) {
+                    NotificationDTO notificationDTO = new NotificationDTO();
+                    notificationDTO.setReceiverName(customer.getName());
+                    notificationDTO.setEmail(customer.getEmail());
+                    notificationDTO.setMobileNumber(customer.getPhoneNumber());
+                    notificationDTO.setNotificationEventType(NotificationEventType.CAR_PACKAGE_REFUND_COMPLETED);
+                    notificationDTO.setPayload(payloadMap);
+                    notificationPublisher.publishNotification(notificationDTO);
+                } else
+                    log.error("Could not find customer details while sending car package refund completion notification");
+            } else
+                log.info("Skipping mail sending as whole refund is not completed. Booking Code: {}", carPackageBooking.getBookingGroupCode());
+        }
+        else
+            log.error("Could not find booking details while sending car package refund completion notification");
     }
 }
