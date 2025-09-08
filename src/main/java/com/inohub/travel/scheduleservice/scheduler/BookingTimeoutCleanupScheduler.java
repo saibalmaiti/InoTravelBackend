@@ -1,6 +1,6 @@
-package com.inohub.travel.hotelservice.scheduler;
+package com.inohub.travel.scheduleservice.scheduler;
 
-import com.inohub.travel.hotelservice.repo.BookingGroupRepo;
+import com.inohub.travel.scheduleservice.service.SchedulerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;

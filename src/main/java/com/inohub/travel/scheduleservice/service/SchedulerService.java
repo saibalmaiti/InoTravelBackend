@@ -1,5 +1,8 @@
-package com.inohub.travel.hotelservice.scheduler;
+package com.inohub.travel.scheduleservice.service;
 
+import com.inohub.travel.carservice.entity.CarPackage;
+import com.inohub.travel.carservice.entity.CarPackageBooking;
+import com.inohub.travel.carservice.repo.CarPackageBookingRepo;
 import com.inohub.travel.common.enums.BookingStatus;
 import com.inohub.travel.common.enums.LedgerStatus;
 import com.inohub.travel.common.enums.NotificationEventType;
@@ -14,6 +17,7 @@ import com.inohub.travel.profileservice.repository.UserRepo;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -34,6 +38,8 @@ public class SchedulerService {
 
     private final NotificationPublisher notificationPublisher;
     private final UserRepo userRepo;
+
+    private final CarPackageBookingRepo carPackageBookingRepo;
 
     @Transactional
     public void cleanupSingleBookingGroup() {
@@ -115,5 +121,31 @@ public class SchedulerService {
     public int payemntSchedular() {
 
         return 0;
+    }
+
+    @Transactional
+    public int packageJourneyScheduler(LocalDate tomorrow) {
+        List<CarPackageBooking> carPackageBookings = carPackageBookingRepo.findConfirmedByJourneyStartDate(tomorrow);
+        for(CarPackageBooking carPackageBooking : carPackageBookings) {
+            NotificationDTO notificationDTO = new NotificationDTO();
+            User user = carPackageBooking.getUser();
+            notificationDTO.setReceiverName(user.getName());
+            notificationDTO.setEmail(user.getEmail());
+            notificationDTO.setMobileNumber(user.getPhoneNumber());
+            notificationDTO.setNotificationEventType(NotificationEventType.CAR_PACKAGE_CHECKIN_TOMORROW);
+            CarPackage carPackage = carPackageBooking.getCarPackageSeasonPrice().getCarPackageCarType().getCarPackage();
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("bookingId", carPackageBooking.getBookingGroupCode());
+            payload.put("packageName", carPackage.getTitle());
+            payload.put("destination", carPackage.getDestination().getName() + ", " + carPackage.getDestination().getState());
+            payload.put("pickupLocation", carPackage.getPickupLocation());
+            //todo:need to put driver details
+//            payload.put("driverNumber", driverNumber);
+//            payload.put("carNumber",carNumber);
+//            payload.put("driverName", driverName);
+            notificationDTO.setPayload(payload);
+            notificationPublisher.publishNotification(notificationDTO);
+        }
+    return carPackageBookings.size();
     }
 }

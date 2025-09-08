@@ -191,6 +191,12 @@ public class NotificationSubscriber {
                 thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
                 body = templateEngine.process("refund-completed", thymeleafContext);
                 break;
+            case CAR_PACKAGE_CHECKIN_TOMORROW:
+                subject = "Journey Starts Tomorrow – Booking " + notificationDTO.getPayload().get("bookingId");
+                thymeleafContext.setVariable("query", notificationDTO.getPayload());
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("car-package-booking-journey-reminder", thymeleafContext);
+                break;
             default:
                 log.error("Unknown event type: {}", eventType);
                 break;
