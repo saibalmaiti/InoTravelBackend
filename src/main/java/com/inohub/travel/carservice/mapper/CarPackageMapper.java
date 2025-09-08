@@ -82,6 +82,8 @@ public interface CarPackageMapper {
                 .orElse(null);
         responseDTO.setPaidAt(latestPaidAt);
         responseDTO.setPayments(paymentDTOS);
+        responseDTO.setDuration(carPackage.getDurationDays());
+        responseDTO.setJourneyStartDate(carPackageBooking.getJourneyStartDate());
         //todo:need to add driver details
         return responseDTO;
     }

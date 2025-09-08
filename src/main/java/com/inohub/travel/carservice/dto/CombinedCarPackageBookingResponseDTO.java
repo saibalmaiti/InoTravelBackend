@@ -7,6 +7,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -22,6 +23,8 @@ public class CombinedCarPackageBookingResponseDTO {
     private double totalPrice;
     private String pickUpLocation;
     private Destination destination;
+    private LocalDate journeyStartDate;
+    private Integer duration;
     private BookingStatus status;
     private LocalDateTime paidAt;
     private LocalDateTime expiredAt;
