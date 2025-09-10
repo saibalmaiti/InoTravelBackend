@@ -43,7 +43,7 @@ public class SchedulerService {
 
     @Transactional
     public void cleanupSingleBookingGroup() {
-        List<BookingGroup> staleGroups = bookingGroupRepo.findStalePendingBookings(LocalDateTime.now().minusMinutes(30));
+        List<BookingGroup> staleGroups = bookingGroupRepo.findStalePendingBookings(LocalDateTime.now());
         log.info("Cleaning up {} stale booking groups", staleGroups.size());
         for (BookingGroup group : staleGroups) {
             try {
@@ -147,5 +147,19 @@ public class SchedulerService {
             notificationPublisher.publishNotification(notificationDTO);
         }
     return carPackageBookings.size();
+    }
+
+    public void cleanupCarPackage() {
+        List<CarPackageBooking> staleBookings = carPackageBookingRepo.findExpiredBookings(LocalDateTime.now());
+        log.info("Cleaning up {} stale car package bookings", staleBookings.size());
+
+            for (CarPackageBooking carPackageBooking : staleBookings) {
+                try {
+                    carPackageBooking.setStatus(BookingStatus.EXPIRED);
+                    carPackageBookingRepo.save(carPackageBooking);
+                } catch (Exception e) {
+                    log.error("Failed to clean car package {}", carPackageBooking.getId(), e);
+                }
+            }
     }
 }

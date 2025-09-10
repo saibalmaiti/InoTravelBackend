@@ -15,13 +15,25 @@ public class BookingTimeoutCleanupScheduler {
 
     @Scheduled(fixedDelayString = "${booking.cleanup.interval:600000}")
     public void cleanup() {
-        log.info("Starting booking timeout cleanup");
+        log.info("Starting hotel booking timeout cleanup");
         try {
             schedulerService.cleanupSingleBookingGroup();
         } catch (Exception e) {
-            log.error("Failed to clean with reason: {}", e.getMessage());
+            log.error("Failed to clean hotel bookings with reason: {}", e.getMessage());
         }
 
-        log.info("Clean up process complete");
+        log.info("Hotel clean up process complete");
+    }
+
+    @Scheduled(fixedDelayString = "${booking.cleanup.interval:600000}")
+    public void cleanupCarPackageBooking() {
+        log.info("Starting car package booking timeout cleanup");
+        try {
+            schedulerService.cleanupCarPackage();
+        } catch (Exception e) {
+            log.error("Failed to clean car package bookings with reason: {}", e.getMessage());
+        }
+
+        log.info("Car package clean up process complete");
     }
 }

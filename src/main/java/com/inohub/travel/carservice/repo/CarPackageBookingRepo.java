@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,4 +29,11 @@ public interface CarPackageBookingRepo extends JpaRepository<CarPackageBooking, 
 
     @Query("SELECT cpb FROM CarPackageBooking cpb WHERE cpb.journeyStartDate = :journeyStartDate AND cpb.status='CONFIRMED'")
     List<CarPackageBooking> findConfirmedByJourneyStartDate(@Param("journeyStartDate") LocalDate journeyStartDate);
+
+    @Query("""
+        SELECT cpb FROM CarPackageBooking cpb
+        WHERE cpb.status IN ('PENDING', 'AWAITING_CUSTOMER_PAYMENT')
+        AND cpb.expiryAt <= :now
+        """)
+    List<CarPackageBooking> findExpiredBookings(@Param("now") LocalDateTime now);
 }
