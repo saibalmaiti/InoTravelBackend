@@ -121,6 +121,7 @@ public class AdminCarPackageBookingService {
             Map<String, Object> payloadMap = mapper.convertValue(carPackageBookingPaymentRequestDTO, new TypeReference<>() {
             });
             notificationDTO.setPayload(payloadMap);
+            notificationPublisher.publishNotification(notificationDTO);
         }
         else
             log.error("Could not find customer details while sending car package final payment request notification");
