@@ -1,6 +1,7 @@
 package com.inohub.travel.carservice.entity;
 
 import com.inohub.travel.common.enums.BookingStatus;
+import com.inohub.travel.partnerservice.entity.PartnerCarPackageBooking;
 import com.inohub.travel.profileservice.entity.User;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -57,5 +58,8 @@ public class CarPackageBooking {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "car_package_season_id", nullable = false)
     private CarPackageSeasonPrice carPackageSeasonPrice;
+
+    @OneToOne(mappedBy = "carPackageBooking", cascade = CascadeType.ALL)
+    private PartnerCarPackageBooking partnerBooking;
 
 }

@@ -4,13 +4,17 @@ import com.inohub.travel.carservice.dto.*;
 import com.inohub.travel.carservice.entity.*;
 import com.inohub.travel.common.entity.Destination;
 import com.inohub.travel.hotelservice.entity.HotelBookingPayment;
+import com.inohub.travel.partnerservice.entity.CarDetails;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
+import static com.inohub.travel.common.constants.AppConstants.FULL_CAR_PACKAGE_REFUND_LIMIT;
 
 @Mapper(componentModel = "spring")
 public interface CarPackageMapper {
@@ -85,6 +89,14 @@ public interface CarPackageMapper {
         responseDTO.setDuration(carPackage.getDurationDays());
         responseDTO.setJourneyStartDate(carPackageBooking.getJourneyStartDate());
         //todo:need to add driver details
+        if(LocalDate.now().isAfter(carPackageBooking.getJourneyStartDate().minusDays(FULL_CAR_PACKAGE_REFUND_LIMIT))) {
+            CarDetails carDetails = carPackageBooking.getPartnerBooking().getCar();
+            CarDetailsDTO carDetailsDTO = new CarDetailsDTO();
+            carDetailsDTO.setCarNumber(carDetails.getCarPlateNumber());
+            carDetailsDTO.setDriverName(carDetails.getDriverName());
+            carDetailsDTO.setDriverNumber(carDetails.getDriverPhoneNumber());
+            responseDTO.setCarDetailsDTO(carDetailsDTO);
+        }
         return responseDTO;
     }
 }

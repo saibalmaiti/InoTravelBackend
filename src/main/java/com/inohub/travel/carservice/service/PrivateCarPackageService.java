@@ -16,6 +16,8 @@ import com.inohub.travel.hotelservice.entity.BookingGroup;
 import com.inohub.travel.hotelservice.entity.HotelRefund;
 import com.inohub.travel.notificationservice.dto.NotificationDTO;
 import com.inohub.travel.notificationservice.pubsub.NotificationPublisher;
+import com.inohub.travel.partnerservice.entity.PartnerCarPackageBooking;
+import com.inohub.travel.partnerservice.repository.PartnerCarPackageBookingRepo;
 import com.inohub.travel.profileservice.entity.User;
 import com.inohub.travel.profileservice.repository.UserRepo;
 import com.razorpay.Order;
@@ -58,6 +60,7 @@ public class PrivateCarPackageService {
     private final ObjectMapper mapper;
     private final NotificationPublisher notificationPublisher;
     private final CarPackageMapper carPackageMapper;
+    private final PartnerCarPackageBookingRepo partnerCarPackageBookingRepo;
 
     @Transactional
     public CarPackageBookingResponse createCarPackageBooking(CreateCarPackageBookingDTO createCarPackageBookingDTO, String uid) {
@@ -192,6 +195,12 @@ public class PrivateCarPackageService {
             carPackageBookingPayments.setRazorpayPaymentId(razorpayPaymentId);
             carPackageBookingPayments.setPaidAt(paidAt);
             carPackageBookingPayments.setStatus(PaymentStatus.SUCCESS);
+
+            //changing partner booking record status
+            PartnerCarPackageBooking partnerCarPackageBooking = carPackageBooking.getPartnerBooking();
+            partnerCarPackageBooking.setStatus(LedgerStatus.CONFIRMED);
+            partnerCarPackageBookingRepo.save(partnerCarPackageBooking);
+
             carPackageBookingRepo.save(carPackageBooking);
             carPackageBookingPaymentsRepo.save(carPackageBookingPayments);
             //send notification
@@ -278,6 +287,12 @@ public class PrivateCarPackageService {
                     .cancelledAt(LocalDateTime.now())
                     .build();
             carPackageCancellationLogRepo.save(logEntry);
+
+            //change partner booking record status
+            PartnerCarPackageBooking partnerCarPackageBooking = carPackageBooking.getPartnerBooking();
+            partnerCarPackageBooking.setStatus(LedgerStatus.CANCELLED);
+            partnerCarPackageBookingRepo.save(partnerCarPackageBooking);
+
             //issue refund and keep entries
             double refundAmount = 0.0;
             boolean eligibleForRefund = true;

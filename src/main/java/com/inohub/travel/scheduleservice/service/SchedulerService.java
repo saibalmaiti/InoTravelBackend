@@ -12,6 +12,8 @@ import com.inohub.travel.hotelservice.repo.BookingGroupRepo;
 import com.inohub.travel.hotelservice.repo.RoomBookingLedgeV2rRepo;
 import com.inohub.travel.notificationservice.dto.NotificationDTO;
 import com.inohub.travel.notificationservice.pubsub.NotificationPublisher;
+import com.inohub.travel.partnerservice.entity.PartnerCarPackageBooking;
+import com.inohub.travel.partnerservice.repository.PartnerCarPackageBookingRepo;
 import com.inohub.travel.profileservice.entity.User;
 import com.inohub.travel.profileservice.repository.UserRepo;
 import jakarta.transaction.Transactional;
@@ -39,6 +41,7 @@ public class SchedulerService {
     private final UserRepo userRepo;
 
     private final CarPackageBookingRepo carPackageBookingRepo;
+    private final PartnerCarPackageBookingRepo partnerCarPackageBookingRepo;
 
     @Transactional
     public void cleanupSingleBookingGroup() {
@@ -133,15 +136,15 @@ public class SchedulerService {
             notificationDTO.setMobileNumber(user.getPhoneNumber());
             notificationDTO.setNotificationEventType(NotificationEventType.CAR_PACKAGE_CHECKIN_TOMORROW);
             CarPackage carPackage = carPackageBooking.getCarPackageSeasonPrice().getCarPackageCarType().getCarPackage();
+            PartnerCarPackageBooking partnerCarPackageBooking = carPackageBooking.getPartnerBooking();
             Map<String, Object> payload = new HashMap<>();
             payload.put("bookingId", carPackageBooking.getBookingGroupCode());
             payload.put("packageName", carPackage.getTitle());
             payload.put("destination", carPackage.getDestination().getName() + ", " + carPackage.getDestination().getState());
             payload.put("pickupLocation", carPackage.getPickupLocation());
-            //todo:need to put driver details
-//            payload.put("driverNumber", driverNumber);
-//            payload.put("carNumber",carNumber);
-//            payload.put("driverName", driverName);
+            payload.put("driverNumber", partnerCarPackageBooking.getCar().getDriverPhoneNumber());
+            payload.put("carNumber",partnerCarPackageBooking.getCar().getCarPlateNumber());
+            payload.put("driverName", partnerCarPackageBooking.getCar().getDriverName());
             notificationDTO.setPayload(payload);
             notificationPublisher.publishNotification(notificationDTO);
         }
@@ -154,6 +157,11 @@ public class SchedulerService {
 
             for (CarPackageBooking carPackageBooking : staleBookings) {
                 try {
+                    //change partner booking record status
+                    PartnerCarPackageBooking partnerCarPackageBooking = carPackageBooking.getPartnerBooking();
+                    partnerCarPackageBooking.setStatus(LedgerStatus.RELEASED);
+                    partnerCarPackageBookingRepo.save(partnerCarPackageBooking);
+
                     carPackageBooking.setStatus(BookingStatus.EXPIRED);
                     carPackageBookingRepo.save(carPackageBooking);
                 } catch (Exception e) {

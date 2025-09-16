@@ -1,7 +1,9 @@
 package com.inohub.travel.adminservice.controller;
 
+import com.inohub.travel.adminservice.dto.AdminCarDetailsDTO;
 import com.inohub.travel.adminservice.dto.AwaitingCarPackageBookingDTO;
 import com.inohub.travel.adminservice.service.AdminCarPackageBookingService;
+import com.inohub.travel.common.dto.PaginatedResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -34,10 +36,11 @@ public class AdminCarPackageBookingController {
         return ResponseEntity.ok().body(adminCarPackageBookingService.getAwaitingCarPackageBookings());
     }
 
+    //todo: carId is required need to change after full impl
     @PostMapping("/{bookingId}/confirm")
-    public ResponseEntity<String> confirmCarPackageBooking(@PathVariable long bookingId) {
+    public ResponseEntity<String> confirmCarPackageBooking(@PathVariable Long bookingId, @RequestParam(required = false) Long carId) {
         log.info("Confirming hotel booking {} by {}", bookingId, getTokenUid());
-        adminCarPackageBookingService.confirmCarPackageBooking(bookingId);
+        adminCarPackageBookingService.confirmCarPackageBooking(bookingId, carId);
         return ResponseEntity.ok().body("Car package booking confirmation successful");
     }
 
@@ -46,6 +49,12 @@ public class AdminCarPackageBookingController {
         log.info("Canceling car package booking {} by {}", bookingId, getTokenUid());
         adminCarPackageBookingService.cancelBooking(bookingId, reason, getTokenUid());
         return ResponseEntity.ok().body("Car package booking cancel successful");
+    }
+
+    @GetMapping("/{bookingId}/search-car")
+    public ResponseEntity<PaginatedResponse<AdminCarDetailsDTO>> searchCarPackageBooking(@PathVariable Long bookingId, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+        log.info("Searching car package booking {}", bookingId);
+        return ResponseEntity.ok().body(adminCarPackageBookingService.searchCarPackageBooking(bookingId, page, size));
     }
 
     private String getTokenUid() {

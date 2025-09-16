@@ -2,28 +2,31 @@ package com.inohub.travel.adminservice.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.inohub.travel.adminservice.dto.AdminCarDetailsDTO;
 import com.inohub.travel.adminservice.dto.AdminCarPackageCancelNotificationDTO;
 import com.inohub.travel.adminservice.dto.AwaitingCarPackageBookingDTO;
 import com.inohub.travel.adminservice.dto.CarPackageBookingPaymentRequestDTO;
-import com.inohub.travel.adminservice.dto.HotelBookingPaymentRequestDTO;
+import com.inohub.travel.adminservice.mapper.AdminCarDetailsMapper;
 import com.inohub.travel.adminservice.mapper.AwaitingCarPackageBookingMapper;
 import com.inohub.travel.carservice.entity.*;
 import com.inohub.travel.carservice.repo.CarPackageBookingPaymentsRepo;
 import com.inohub.travel.carservice.repo.CarPackageBookingRepo;
 import com.inohub.travel.carservice.repo.CarPackageCancellationLogRepo;
 import com.inohub.travel.carservice.repo.CarPackageRefundRepo;
-import com.inohub.travel.common.enums.BookingStatus;
-import com.inohub.travel.common.enums.PaymentStatus;
-import com.inohub.travel.common.enums.PaymentType;
-import com.inohub.travel.common.enums.RefundStatus;
+import com.inohub.travel.common.dto.PaginatedResponse;
+import com.inohub.travel.common.enums.*;
 import com.inohub.travel.common.exception.BookingAlreadyConfirmed;
 import com.inohub.travel.common.exception.BookingProcessingException;
 import com.inohub.travel.common.exception.PaymentProcessingException;
 import com.inohub.travel.common.exception.ResourceNotFoundException;
 import com.inohub.travel.common.util.RazorpayUtil;
-import com.inohub.travel.hotelservice.entity.HotelBookingPayment;
 import com.inohub.travel.notificationservice.dto.NotificationDTO;
 import com.inohub.travel.notificationservice.pubsub.NotificationPublisher;
+import com.inohub.travel.partnerservice.entity.CarDetails;
+import com.inohub.travel.partnerservice.entity.PartnerCarPackageBooking;
+import com.inohub.travel.partnerservice.mapper.CarDetailsMapper;
+import com.inohub.travel.partnerservice.repository.CarDetailsRepo;
+import com.inohub.travel.partnerservice.repository.PartnerCarPackageBookingRepo;
 import com.inohub.travel.profileservice.entity.User;
 import com.razorpay.Order;
 import com.razorpay.RazorpayException;
@@ -31,6 +34,9 @@ import com.razorpay.Refund;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -53,6 +59,10 @@ public class AdminCarPackageBookingService {
     private final CarPackageCancellationLogRepo carPackageCancellationLogRepo;
     private final CarPackageRefundRepo carPackageRefundRepo;
 
+    private final CarDetailsRepo carDetailsRepo;
+    private final PartnerCarPackageBookingRepo partnerCarPackageBookingRepo;
+    private final AdminCarDetailsMapper adminCarDetailsMapper;
+
     public long countAwaitingCarPackageBookings() {
         return carPackageBookingRepo.countPackageBookingByStatus(BookingStatus.AWAITING_ADMIN_CONFIRMATION);
     }
@@ -64,9 +74,10 @@ public class AdminCarPackageBookingService {
     }
 
     @Transactional
-    public void confirmCarPackageBooking(long bookingId) {
+    public void confirmCarPackageBooking(long bookingId, long carId) {
         try {
             CarPackageBooking carPackageBooking = carPackageBookingRepo.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("Car package booking not found"));
+            CarDetails carDetails = carDetailsRepo.findById(carId).orElseThrow(() -> new ResourceNotFoundException("Car not found"));
             if (!BookingStatus.AWAITING_ADMIN_CONFIRMATION.equals(carPackageBooking.getStatus()))
                 throw new BookingAlreadyConfirmed("This booking has already been confirmed by another admin");
             List<CarPackageBookingPayments> carPackageBookingPayments = carPackageBooking.getCarPackageBookingPayments();
@@ -82,6 +93,16 @@ public class AdminCarPackageBookingService {
 
             carPackageBooking.setStatus(BookingStatus.AWAITING_CUSTOMER_PAYMENT);
             carPackageBooking.setExpiryAt(LocalDateTime.now().plus(FINAL_BOOKING_EXPIRY_DURATION));
+
+            //create partner booking record
+            PartnerCarPackageBooking partnerCarPackageBooking = new PartnerCarPackageBooking();
+            partnerCarPackageBooking.setCar(carDetails);
+            partnerCarPackageBooking.setCarPackageBooking(carPackageBooking);
+            partnerCarPackageBooking.setStartDate(carPackageBooking.getJourneyStartDate());
+            partnerCarPackageBooking.setEndDate(carPackageBooking.getJourneyEndDate());
+            partnerCarPackageBooking.setStatus(LedgerStatus.PAYMENT_AUTHORIZED);
+            partnerCarPackageBookingRepo.save(partnerCarPackageBooking);
+
             //save bookingGroup
             carPackageBookingRepo.save(carPackageBooking);
             carPackageBookingPaymentsRepo.save(carPackageBookingPayment);
@@ -193,5 +214,21 @@ public class AdminCarPackageBookingService {
         else
             log.error("Could not find customer details while sending hotel request rejection notification");
 
+    }
+
+    public PaginatedResponse<AdminCarDetailsDTO> searchCarPackageBooking(Long bookingId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        CarPackageBooking carPackageBooking = carPackageBookingRepo.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("Car package booking not found"));
+        CarType carType = carPackageBooking.getCarPackageSeasonPrice().getCarPackageCarType().getCarType();
+        Page<CarDetails> carDetailsPage = carDetailsRepo.findAllAvailableCar(carPackageBooking.getJourneyStartDate(), carPackageBooking.getJourneyEndDate(), carType.getCarType(), carType.getCarName(), pageable);
+        List<AdminCarDetailsDTO> carDetailsList = carDetailsPage.getContent().stream().map(adminCarDetailsMapper::toAdminCarDetailsDTO).toList();
+        return new PaginatedResponse<>(
+                carDetailsList,
+                carDetailsPage.getNumber(),
+                carDetailsPage.getSize(),
+                carDetailsPage.getTotalElements(),
+                carDetailsPage.getTotalPages(),
+                carDetailsPage.isLast()
+        );
     }
 }
