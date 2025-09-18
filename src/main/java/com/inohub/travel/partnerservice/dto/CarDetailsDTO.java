@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class CarDetailsDTO {
+    private long id;
     private CarType carType;
     private String carModel;
     private String carPlateNumber;

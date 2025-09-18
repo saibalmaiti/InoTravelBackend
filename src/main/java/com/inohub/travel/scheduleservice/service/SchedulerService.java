@@ -157,10 +157,12 @@ public class SchedulerService {
 
             for (CarPackageBooking carPackageBooking : staleBookings) {
                 try {
-                    //change partner booking record status
-                    PartnerCarPackageBooking partnerCarPackageBooking = carPackageBooking.getPartnerBooking();
-                    partnerCarPackageBooking.setStatus(LedgerStatus.RELEASED);
-                    partnerCarPackageBookingRepo.save(partnerCarPackageBooking);
+                    if(carPackageBooking.getStatus() == BookingStatus.AWAITING_CUSTOMER_PAYMENT && carPackageBooking.getPartnerBooking()!=null) {
+                        //change partner booking record status
+                        PartnerCarPackageBooking partnerCarPackageBooking = carPackageBooking.getPartnerBooking();
+                        partnerCarPackageBooking.setStatus(LedgerStatus.RELEASED);
+                        partnerCarPackageBookingRepo.save(partnerCarPackageBooking);
+                    }
 
                     carPackageBooking.setStatus(BookingStatus.EXPIRED);
                     carPackageBookingRepo.save(carPackageBooking);

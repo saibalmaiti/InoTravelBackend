@@ -89,7 +89,7 @@ public interface CarPackageMapper {
         responseDTO.setDuration(carPackage.getDurationDays());
         responseDTO.setJourneyStartDate(carPackageBooking.getJourneyStartDate());
         //todo:need to add driver details
-        if(LocalDate.now().isAfter(carPackageBooking.getJourneyStartDate().minusDays(FULL_CAR_PACKAGE_REFUND_LIMIT))) {
+        if(LocalDate.now().isAfter(carPackageBooking.getJourneyStartDate().minusDays(FULL_CAR_PACKAGE_REFUND_LIMIT)) && carPackageBooking.getPartnerBooking()!=null) {
             CarDetails carDetails = carPackageBooking.getPartnerBooking().getCar();
             CarDetailsDTO carDetailsDTO = new CarDetailsDTO();
             carDetailsDTO.setCarNumber(carDetails.getCarPlateNumber());
