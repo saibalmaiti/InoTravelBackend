@@ -36,9 +36,8 @@ public class AdminCarPackageBookingController {
         return ResponseEntity.ok().body(adminCarPackageBookingService.getAwaitingCarPackageBookings());
     }
 
-    //todo: carId is required need to change after full impl
     @PostMapping("/{bookingId}/confirm")
-    public ResponseEntity<String> confirmCarPackageBooking(@PathVariable Long bookingId, @RequestParam(required = false) Long carId) {
+    public ResponseEntity<String> confirmCarPackageBooking(@PathVariable Long bookingId, @RequestParam Long carId) {
         log.info("Confirming hotel booking {} by {}", bookingId, getTokenUid());
         adminCarPackageBookingService.confirmCarPackageBooking(bookingId, carId);
         return ResponseEntity.ok().body("Car package booking confirmation successful");
