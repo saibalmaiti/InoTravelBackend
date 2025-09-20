@@ -1,0 +1,32 @@
+package com.inohub.travel.tourpackageservice.controller;
+
+import com.inohub.travel.tourpackageservice.dto.TourPackageCreateDTO;
+import com.inohub.travel.tourpackageservice.service.AdminTourPackageService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@Slf4j
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/v1/partner") //todo: needs to be changed to admin later
+@SecurityRequirement(name = "bearerAuth")
+@Tag(name = "Admin Tour Management Service", description = "APIs for authenticated admin to add, modify tour packages")
+public class AdminTourPackageController {
+    private final AdminTourPackageService adminTourPackageService;
+
+    @PostMapping("/tour-package/create")
+    public ResponseEntity<Object> createTourPackage(@RequestBody @Valid TourPackageCreateDTO tourPackageCreateDTO) {
+        log.info("Creating Tour Package");
+        adminTourPackageService.createTourPackage(tourPackageCreateDTO);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+}
