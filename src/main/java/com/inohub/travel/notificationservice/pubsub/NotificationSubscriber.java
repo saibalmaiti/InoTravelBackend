@@ -1,13 +1,17 @@
 package com.inohub.travel.notificationservice.pubsub;
 
+import com.inohub.travel.adminservice.dto.AdminCarPackageCancelNotificationDTO;
 import com.inohub.travel.adminservice.dto.AdminHotelCancelNotificationDTO;
+import com.inohub.travel.adminservice.dto.CarPackageBookingPaymentRequestDTO;
 import com.inohub.travel.adminservice.dto.HotelBookingPaymentRequestDTO;
+import com.inohub.travel.carservice.dto.CarPackageBookingConfirmationNotificationDTO;
+import com.inohub.travel.carservice.dto.CarPackageBookingCancellationEmailDTO;
+import com.inohub.travel.carservice.dto.CarPackageRefundEmailDTO;
 import com.inohub.travel.common.enums.NotificationEventType;
 import com.inohub.travel.common.enums.RefundStatus;
 import com.inohub.travel.hotelservice.dto.BookingCancellationEmailDTO;
 import com.inohub.travel.hotelservice.dto.BookingConfirmationEmailDTO;
 import com.inohub.travel.hotelservice.dto.HotelRefundDTO;
-import com.inohub.travel.hotelservice.entity.HotelRefund;
 import com.inohub.travel.notificationservice.dto.NotificationDTO;
 import com.inohub.travel.notificationservice.service.EmailSenderService;
 import com.inohub.travel.userquery.dto.ResponseUserQueryDTO;
@@ -141,6 +145,57 @@ public class NotificationSubscriber {
                 thymeleafContext.setVariable("query", notificationDTO.getPayload());
                 thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
                 body = templateEngine.process("checkin-reminder", thymeleafContext);
+                break;
+            case CAR_PACKAGE_TOKEN_PAID:
+                CarPackageBookingConfirmationNotificationDTO packageNotificationDTO = objectMapper.convertValue(notificationDTO.getPayload(), CarPackageBookingConfirmationNotificationDTO.class);
+                subject = "Car Package Booking Request Received – Ino Travels";
+                thymeleafContext.setVariable("query", packageNotificationDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("car-package-booking-request-confirmation", thymeleafContext);
+                break;
+            case CAR_PACKAGE_FINAL_PAYMENT_REQUEST:
+                CarPackageBookingPaymentRequestDTO carPackageBookingPaymentRequestDTO = objectMapper.convertValue(notificationDTO.getPayload(), CarPackageBookingPaymentRequestDTO.class);
+                subject = "Your Booking is Confirmed – Complete Payment Within 48 Hours";
+                thymeleafContext.setVariable("query", carPackageBookingPaymentRequestDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                thymeleafContext.setVariable("paymentLink", clientAppBaseUrl + "/pay-bookings?orderId=" + carPackageBookingPaymentRequestDTO.getRazorPayOrderId() + "&bookingCode=" + carPackageBookingPaymentRequestDTO.getBookingGroupCode());
+                body = templateEngine.process("car-package-final-payment-request", thymeleafContext);
+                break;
+            case CAR_PACKAGE_CONFIRMED:
+                CarPackageBookingConfirmationNotificationDTO carPackageConfirmationDTO = objectMapper.convertValue(notificationDTO.getPayload(), CarPackageBookingConfirmationNotificationDTO.class);
+                subject = "Car Package Booking Confirmation – Ino Travels";
+                thymeleafContext.setVariable("query", carPackageConfirmationDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("car-package-booking-confirmation", thymeleafContext);
+                break;
+            case CAR_PACKAGE_CANCELLED:
+                CarPackageBookingCancellationEmailDTO carPackageCancellationEmailDTO = objectMapper.convertValue(notificationDTO.getPayload(), CarPackageBookingCancellationEmailDTO.class);
+                subject = "Your Car Package Booking Has Been Cancelled – Check Refund Eligibility";
+                thymeleafContext.setVariable("query", carPackageCancellationEmailDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("car-package-booking-cancelled", thymeleafContext);
+                break;
+            case CAR_PACKAGE_CANCELLED_BY_ADMIN:
+                AdminCarPackageCancelNotificationDTO adminCancelNotificationDTO = objectMapper.convertValue(notificationDTO.getPayload(), AdminCarPackageCancelNotificationDTO.class);
+                subject = "We’re Sorry, Your Car Package Booking Request Couldn’t Be Fulfilled | Booking " + adminCancelNotificationDTO.getBookingId();
+                thymeleafContext.setVariable("query", adminCancelNotificationDTO);
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("car-package-booking-admin-rejection", thymeleafContext);
+                break;
+            case CAR_PACKAGE_REFUND_COMPLETED:
+                CarPackageRefundEmailDTO carPackageRefundEmailDTO = objectMapper.convertValue(notificationDTO.getPayload(), CarPackageRefundEmailDTO.class);
+                subject = "Refund Processed – Booking " + carPackageRefundEmailDTO.getBookingGroupCode() + " | Ino Travels";
+                thymeleafContext.setVariable("query", carPackageRefundEmailDTO);
+                thymeleafContext.setVariable("isSuccess", carPackageRefundEmailDTO.getStatus().equals(RefundStatus.COMPLETED));
+                thymeleafContext.setVariable("isPartialFail", carPackageRefundEmailDTO.getStatus().equals(RefundStatus.PARTIALLY_FAILED));
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("refund-completed", thymeleafContext);
+                break;
+            case CAR_PACKAGE_CHECKIN_TOMORROW:
+                subject = "Journey Starts Tomorrow – Booking " + notificationDTO.getPayload().get("bookingId");
+                thymeleafContext.setVariable("query", notificationDTO.getPayload());
+                thymeleafContext.setVariable("name", notificationDTO.getReceiverName() != null ? notificationDTO.getReceiverName() : "");
+                body = templateEngine.process("car-package-booking-journey-reminder", thymeleafContext);
                 break;
             default:
                 log.error("Unknown event type: {}", eventType);

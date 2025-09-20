@@ -88,6 +88,7 @@ public class UserQueryService {
         }
     }
 
+    //todo: email and mobile number getting issue
     private void publishQueryNotification(UserQuery userQuery, ResponseUserQueryDTO responseUserQueryDTO) {
         NotificationDTO notificationDTO = new NotificationDTO();
         notificationDTO.setReceiverName(userQuery.getName() != null ? userQuery.getName() : userQuery.getUser().getName());

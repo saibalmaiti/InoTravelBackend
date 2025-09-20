@@ -70,7 +70,6 @@ public interface BookingGroupRepo extends JpaRepository<BookingGroup, Long> {
                 FROM booking_group bg
                 WHERE bg.hotel_id = :hotelId
                   AND bg.status IN ('CONFIRMED', 'COMPLETED', 'CANCELLED')
-                  AND bg.razorpay_payment_id IS NOT NULL
                   AND EXTRACT(YEAR FROM bg.created_at) = :year
                 GROUP BY month
                 ORDER BY month

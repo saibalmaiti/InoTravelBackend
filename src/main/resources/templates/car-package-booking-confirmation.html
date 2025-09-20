@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Car Package Booking Confirmation</title>
+    <style>
+        .im { color: #000000 !important; }
+    </style>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f4f4;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+    <tr>
+        <td>
+            <table align="center" width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+
+                <!-- Header -->
+                <tr>
+                    <td style="background-color: #2d8b5f; padding: 20px; color: #ffffff; text-align: center;">
+                        <h2 style="margin: 0;">Car Package Booking Confirmed</h2>
+                    </td>
+                </tr>
+
+                <!-- Body -->
+                <tr>
+                    <td style="padding: 30px;">
+                        <p style="font-size: 16px;">Hello <strong class="im">[[${name}]]</strong>,</p>
+
+                        <p style="font-size: 15px; color: #333;">
+                            Thank you for booking with <strong>Ino Travels</strong>. We’re excited to confirm your car package booking. Below are your booking details:
+                        </p>
+
+                        <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Booking ID:</td>
+                                <td style="padding: 10px;">[[${query.bookingGroupCode}]]</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Package Name:</td>
+                                <td style="padding: 10px;">[[${query.packageName}]]</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Destination:</td>
+                                <td style="padding: 10px;">[[${query.destination}]]</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Journey Date:</td>
+                                <td style="padding: 10px;">[[${query.journeyDate}]]</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Duration:</td>
+                                <td style="padding: 10px;">[[${query.durationDays}]] Days</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Car Model:</td>
+                                <td style="padding: 10px;">[[${query.carModel}]]</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Car Capacity:</td>
+                                <td style="padding: 10px;">[[${query.carCapacity}]] Persons</td>
+                            </tr>
+                            <tr style="background-color: #f9f9f9;">
+                                <td style="padding: 10px; font-weight: bold; color: #555;">Amount Paid:</td>
+                                <td style="padding: 10px;"><strong>₹[[${query.totalPrice}]]</strong></td>
+                            </tr>
+                        </table>
+
+                        <p style="font-size: 15px; margin-top: 25px;">
+                            We look forward to serving you. If you have any questions or special requests, feel free to contact our support team.
+                        </p>
+
+                        <p style="font-size: 14px; color: #666;">
+                            Safe travels,<br/>
+                            <strong>Team Ino Travels</strong>
+                        </p>
+                    </td>
+                </tr>
+
+                <!-- Footer -->
+                <tr>
+                    <td style="background-color: #f0f0f0; padding: 15px; text-align: center; font-size: 12px; color: #999;">
+                        &copy; 2025 Ino Travels. All rights reserved.
+                    </td>
+                </tr>
+
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

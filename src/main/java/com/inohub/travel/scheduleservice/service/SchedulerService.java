@@ -1,5 +1,8 @@
-package com.inohub.travel.hotelservice.scheduler;
+package com.inohub.travel.scheduleservice.service;
 
+import com.inohub.travel.carservice.entity.CarPackage;
+import com.inohub.travel.carservice.entity.CarPackageBooking;
+import com.inohub.travel.carservice.repo.CarPackageBookingRepo;
 import com.inohub.travel.common.enums.BookingStatus;
 import com.inohub.travel.common.enums.LedgerStatus;
 import com.inohub.travel.common.enums.NotificationEventType;
@@ -9,6 +12,8 @@ import com.inohub.travel.hotelservice.repo.BookingGroupRepo;
 import com.inohub.travel.hotelservice.repo.RoomBookingLedgeV2rRepo;
 import com.inohub.travel.notificationservice.dto.NotificationDTO;
 import com.inohub.travel.notificationservice.pubsub.NotificationPublisher;
+import com.inohub.travel.partnerservice.entity.PartnerCarPackageBooking;
+import com.inohub.travel.partnerservice.repository.PartnerCarPackageBookingRepo;
 import com.inohub.travel.profileservice.entity.User;
 import com.inohub.travel.profileservice.repository.UserRepo;
 import jakarta.transaction.Transactional;
@@ -35,9 +40,12 @@ public class SchedulerService {
     private final NotificationPublisher notificationPublisher;
     private final UserRepo userRepo;
 
+    private final CarPackageBookingRepo carPackageBookingRepo;
+    private final PartnerCarPackageBookingRepo partnerCarPackageBookingRepo;
+
     @Transactional
     public void cleanupSingleBookingGroup() {
-        List<BookingGroup> staleGroups = bookingGroupRepo.findStalePendingBookings(LocalDateTime.now().minusMinutes(30));
+        List<BookingGroup> staleGroups = bookingGroupRepo.findStalePendingBookings(LocalDateTime.now());
         log.info("Cleaning up {} stale booking groups", staleGroups.size());
         for (BookingGroup group : staleGroups) {
             try {
@@ -111,8 +119,56 @@ public class SchedulerService {
         return bookingGroups.size();
     }
 
+    //todo: notification is yet to be implemented
     public int payemntSchedular() {
 
         return 0;
+    }
+
+    @Transactional
+    public int packageJourneyScheduler(LocalDate tomorrow) {
+        List<CarPackageBooking> carPackageBookings = carPackageBookingRepo.findConfirmedByJourneyStartDate(tomorrow);
+        for(CarPackageBooking carPackageBooking : carPackageBookings) {
+            NotificationDTO notificationDTO = new NotificationDTO();
+            User user = carPackageBooking.getUser();
+            notificationDTO.setReceiverName(user.getName());
+            notificationDTO.setEmail(user.getEmail());
+            notificationDTO.setMobileNumber(user.getPhoneNumber());
+            notificationDTO.setNotificationEventType(NotificationEventType.CAR_PACKAGE_CHECKIN_TOMORROW);
+            CarPackage carPackage = carPackageBooking.getCarPackageSeasonPrice().getCarPackageCarType().getCarPackage();
+            PartnerCarPackageBooking partnerCarPackageBooking = carPackageBooking.getPartnerBooking();
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("bookingId", carPackageBooking.getBookingGroupCode());
+            payload.put("packageName", carPackage.getTitle());
+            payload.put("destination", carPackage.getDestination().getName() + ", " + carPackage.getDestination().getState());
+            payload.put("pickupLocation", carPackage.getPickupLocation());
+            payload.put("driverNumber", partnerCarPackageBooking.getCar().getDriverPhoneNumber());
+            payload.put("carNumber",partnerCarPackageBooking.getCar().getCarPlateNumber());
+            payload.put("driverName", partnerCarPackageBooking.getCar().getDriverName());
+            notificationDTO.setPayload(payload);
+            notificationPublisher.publishNotification(notificationDTO);
+        }
+    return carPackageBookings.size();
+    }
+
+    public void cleanupCarPackage() {
+        List<CarPackageBooking> staleBookings = carPackageBookingRepo.findExpiredBookings(LocalDateTime.now());
+        log.info("Cleaning up {} stale car package bookings", staleBookings.size());
+
+            for (CarPackageBooking carPackageBooking : staleBookings) {
+                try {
+                    if(carPackageBooking.getStatus() == BookingStatus.AWAITING_CUSTOMER_PAYMENT && carPackageBooking.getPartnerBooking()!=null) {
+                        //change partner booking record status
+                        PartnerCarPackageBooking partnerCarPackageBooking = carPackageBooking.getPartnerBooking();
+                        partnerCarPackageBooking.setStatus(LedgerStatus.RELEASED);
+                        partnerCarPackageBookingRepo.save(partnerCarPackageBooking);
+                    }
+
+                    carPackageBooking.setStatus(BookingStatus.EXPIRED);
+                    carPackageBookingRepo.save(carPackageBooking);
+                } catch (Exception e) {
+                    log.error("Failed to clean car package {}", carPackageBooking.getId(), e);
+                }
+            }
     }
 }

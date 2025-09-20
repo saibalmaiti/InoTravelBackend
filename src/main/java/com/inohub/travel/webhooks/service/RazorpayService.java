@@ -1,5 +1,6 @@
 package com.inohub.travel.webhooks.service;
 
+import com.inohub.travel.carservice.service.PrivateCarPackageService;
 import com.inohub.travel.common.enums.BookingStatus;
 import com.inohub.travel.common.enums.RefundStatus;
 import com.inohub.travel.hotelservice.service.PrivateRoomBookingService;
@@ -19,6 +20,7 @@ public class RazorpayService {
     private String webhookSecret;
 
     private final PrivateRoomBookingService privateRoomBookingService;
+    private final PrivateCarPackageService privateCarPackageService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -48,16 +50,19 @@ public class RazorpayService {
 
             JsonNode notes = refund.get("notes");
             String bookingType = "";
+            RefundStatus refundStatus;
             if (notes != null)
                 bookingType = notes.has("bookingType") ? notes.get("bookingType").asText() : "";
             switch (bookingType) {
                 case "HOTEL":
                     log.info("Processing HOTEL refund event");
-                    RefundStatus refundStatus = "processed".equalsIgnoreCase(status) ? RefundStatus.COMPLETED : RefundStatus.FAILED;
+                    refundStatus = "processed".equalsIgnoreCase(status) ? RefundStatus.COMPLETED : RefundStatus.FAILED;
                     privateRoomBookingService.updateRefundStatus(refundId, paymentId, refundStatus, failureReason);
                     break;
-                case "CAR":
+                case "CAR-PACKAGE":
                     log.info("Processing CAR refund event");
+                    refundStatus = "processed".equalsIgnoreCase(status) ? RefundStatus.COMPLETED : RefundStatus.FAILED;
+                    privateCarPackageService.updateRefundStatus(refundId, paymentId, refundStatus, failureReason);
                     break;
                 default:
                     log.error("booking type not found dropping refund event: {}", payload);
@@ -94,6 +99,12 @@ public class RazorpayService {
                     break;
                 case "CAR":
                     log.info("Car booking webhook handling not yet implemented");
+                    //todo:temporary
+                    privateCarPackageService.confirmCarPackagePaymentFromWebhook(razorpayOrderId, razorpayPaymentId);
+                    break;
+                case "CAR-PACKAGE":
+                    log.info("Car booking webhook handling not yet implemented");
+                    privateCarPackageService.confirmCarPackagePaymentFromWebhook(razorpayOrderId, razorpayPaymentId);
                     break;
                 default:
                     log.error("booking type not found dropping payment event: {}", payload);
