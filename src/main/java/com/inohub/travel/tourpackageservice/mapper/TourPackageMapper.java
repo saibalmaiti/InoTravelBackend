@@ -41,4 +41,15 @@ public interface TourPackageMapper {
 
     @Mapping(target = "packageId", source = "id")
     TourPackageListResponseDTO toTourPackageListResponseDTO(TourPackage tourPackage);
+
+    DestinationDTO toDestinationDTO(Destination destination);
+
+    TourPackageItineraryResponseDTO toTourPackageItineraryResponseDTO(TourPackageItinerary itinerary);
+
+    @Mapping(target = "seasonPrices", ignore = true)
+    @Mapping(target = "sampleHotelImageUrls", ignore = true)
+    @Mapping(target = "sampleCarImageUrls", ignore = true)
+    TourPackageTypeResponseDTO toTourPackageTypeResponseDTO(TourPackageType tourPackageType);
+
+    TourPackageSeasonPriceResponseDTO toTourPackageSeasonPriceResponseDTO(TourPackageSeasonPrice tourPackageSeasonPrice);
 }
