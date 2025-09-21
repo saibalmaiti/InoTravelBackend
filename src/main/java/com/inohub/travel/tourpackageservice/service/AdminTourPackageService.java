@@ -4,6 +4,8 @@ import com.inohub.travel.common.entity.Destination;
 import com.inohub.travel.common.repo.DestinationRepo;
 import com.inohub.travel.tourpackageservice.dto.DestinationDTO;
 import com.inohub.travel.tourpackageservice.dto.TourPackageCreateDTO;
+import com.inohub.travel.tourpackageservice.dto.TourPackageSeasonPriceDTO;
+import com.inohub.travel.tourpackageservice.dto.TourPackageTypeDTO;
 import com.inohub.travel.tourpackageservice.entity.*;
 import com.inohub.travel.tourpackageservice.mapper.TourPackageMapper;
 import com.inohub.travel.tourpackageservice.repo.TourPackageRepo;
@@ -23,6 +25,7 @@ public class AdminTourPackageService {
     private final TourPackageMapper tourPackageMapper;
 
     public void createTourPackage(TourPackageCreateDTO tourPackageCreateDTO) {
+        validateTourPackage(tourPackageCreateDTO);
         //check the name and state combination is present or not if not map and save
         DestinationDTO destinationDTO = tourPackageCreateDTO.getDestination();
         Destination destination = destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase(destinationDTO.getName(), destinationDTO.getState())
@@ -67,5 +70,22 @@ public class AdminTourPackageService {
         tourPackage.setTourPackageTypes(tourPackageTypes);
 
         tourPackageRepo.save(tourPackage);
+    }
+
+    private void validateTourPackage(TourPackageCreateDTO tourPackageCreateDTO) {
+        if (tourPackageCreateDTO.getDurationDays() != tourPackageCreateDTO.getItineraries().size())
+            throw new IllegalArgumentException("Duration days must be equal to number of itineraries");
+        for (TourPackageTypeDTO tourPackageTypeDTO : tourPackageCreateDTO.getTypes()) {
+            List<TourPackageSeasonPriceDTO> seasonPrices = tourPackageTypeDTO.getSeasonPrices();
+            int startMonth = seasonPrices.stream().mapToInt(TourPackageSeasonPriceDTO::getStartMonth).min().orElseThrow(() -> new IllegalArgumentException("No season prices provided"));
+            int endMonth = seasonPrices.stream().mapToInt(TourPackageSeasonPriceDTO::getStartMonth).max().orElseThrow(() -> new IllegalArgumentException("No season prices provided"));
+            if (startMonth != 1 || endMonth != 12) {
+                throw new IllegalArgumentException("Season prices must cover from month 1 to month 12");
+            }
+        }
+    }
+
+    public Object getTourPackage(Long packageId) {
+        return null;
     }
 }

@@ -31,8 +31,14 @@ public class TourPackageCreateDTO {
     private String note;
     private Boolean isActive = true;
 
+    @NotNull(message = "Package inclusion exclusion list is empty")
+    @Valid
     private List<TourPackageInclusionDTO> inclusions;
+    @NotNull(message = "Package Itinerary is missing")
+    @Valid
     private List<TourPackageItineraryDTO> itineraries;
+    @NotNull(message = "Package type is empty")
+    @Valid
     private List<TourPackageTypeDTO> types;
 
 }

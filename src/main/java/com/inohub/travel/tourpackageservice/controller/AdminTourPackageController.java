@@ -9,10 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @Slf4j
 @RestController
@@ -28,5 +25,11 @@ public class AdminTourPackageController {
         log.info("Creating Tour Package");
         adminTourPackageService.createTourPackage(tourPackageCreateDTO);
         return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @GetMapping("/tour-package/get/{packageId}")
+    public ResponseEntity<Object> getTourPackage(@PathVariable Long packageId) {
+        log.info("Getting Tour Package, packageId: {}", packageId);
+        return ResponseEntity.ok(adminTourPackageService.getTourPackage(packageId));
     }
 }
