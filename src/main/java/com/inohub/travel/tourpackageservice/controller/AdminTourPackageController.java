@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -27,9 +29,10 @@ public class AdminTourPackageController {
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
-    @GetMapping("/tour-package/get/{packageId}")
-    public ResponseEntity<Object> getTourPackage(@PathVariable Long packageId) {
-        log.info("Getting Tour Package, packageId: {}", packageId);
-        return ResponseEntity.ok(adminTourPackageService.getTourPackage(packageId));
+    @GetMapping("/tour-package/get-all")
+    public ResponseEntity<Object> getAllTourPackage(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+        log.info("Getting Tour Packages");
+        Pageable pageable = PageRequest.of(page, size);
+        return ResponseEntity.ok(adminTourPackageService.getTourPackage(pageable));
     }
 }

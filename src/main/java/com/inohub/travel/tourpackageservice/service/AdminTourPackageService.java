@@ -1,17 +1,17 @@
 package com.inohub.travel.tourpackageservice.service;
 
+import com.inohub.travel.common.dto.PaginatedResponse;
 import com.inohub.travel.common.entity.Destination;
 import com.inohub.travel.common.repo.DestinationRepo;
-import com.inohub.travel.tourpackageservice.dto.DestinationDTO;
-import com.inohub.travel.tourpackageservice.dto.TourPackageCreateDTO;
-import com.inohub.travel.tourpackageservice.dto.TourPackageSeasonPriceDTO;
-import com.inohub.travel.tourpackageservice.dto.TourPackageTypeDTO;
+import com.inohub.travel.tourpackageservice.dto.*;
 import com.inohub.travel.tourpackageservice.entity.*;
 import com.inohub.travel.tourpackageservice.mapper.TourPackageMapper;
 import com.inohub.travel.tourpackageservice.repo.TourPackageRepo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -62,7 +62,7 @@ public class AdminTourPackageService {
                 TourPackageSeasonPrice tourPackageSeasonPrice = tourPackageMapper.toTourPackageSeasonPrice(tourPackageSeasonPriceDTO);
                 tourPackageSeasonPrice.setTourPackageType(tourPackageType);
                 return tourPackageSeasonPrice;
-                }).toList();
+            }).toList();
             tourPackageType.setTourPackageSeasonPrices(tourPackageSeasonPrices);
             tourPackageType.setTourPackage(tourPackage);
             return tourPackageType;
@@ -85,7 +85,16 @@ public class AdminTourPackageService {
         }
     }
 
-    public Object getTourPackage(Long packageId) {
-        return null;
+    public PaginatedResponse<TourPackageListResponseDTO> getTourPackage(Pageable pageable) {
+        Page<TourPackage> tourPackagePage = tourPackageRepo.findAll(pageable);
+        List<TourPackageListResponseDTO> tourPackageListResponseDTOS = tourPackagePage.getContent().stream().map(tourPackageMapper::toTourPackageListResponseDTO).toList();
+        return new PaginatedResponse<>(
+                tourPackageListResponseDTOS,
+                tourPackagePage.getNumber(),
+                tourPackagePage.getSize(),
+                tourPackagePage.getTotalElements(),
+                tourPackagePage.getTotalPages(),
+                tourPackagePage.isLast()
+        );
     }
 }

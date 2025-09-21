@@ -38,4 +38,7 @@ public interface TourPackageMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     TourPackageType toTourPackageType(TourPackageTypeDTO tourPackageTypeDTO);
+
+    @Mapping(target = "packageId", source = "id")
+    TourPackageListResponseDTO toTourPackageListResponseDTO(TourPackage tourPackage);
 }
