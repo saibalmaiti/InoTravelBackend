@@ -1,5 +1,7 @@
 package com.inohub.travel.tourpackageservice.controller;
 
+import com.inohub.travel.common.dto.PaginatedResponse;
+import com.inohub.travel.common.enums.QueryStatus;
 import com.inohub.travel.tourpackageservice.dto.CreateTourBookingQueryDTO;
 import com.inohub.travel.tourpackageservice.service.PrivateTourPackageService;
 import com.inohub.travel.userquery.dto.ResponseUserQueryDTO;
@@ -11,10 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @Slf4j
 @RestController
@@ -24,10 +23,18 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Private Tour Service", description = "APIs for  authenticate users to search and view tours")
 public class PrivateTourPackageController {
     private final PrivateTourPackageService privateTourPackageService;
+
     @PostMapping("/tour-booking/create-query")
     public ResponseEntity<ResponseUserQueryDTO> createTourBookingQuery(@Valid @RequestBody CreateTourBookingQueryDTO createTourBookingQueryDTO) {
         log.info("Create Tour Booking Query for package: {}", createTourBookingQueryDTO.getPackageId());
         return ResponseEntity.ok(privateTourPackageService.createTourBookingQuery(createTourBookingQueryDTO, getTokenUid()));
+    }
+
+    @GetMapping("/tour-booking/get-query")
+    public ResponseEntity<PaginatedResponse<ResponseUserQueryDTO>> getTourBookingQuery(@RequestParam(defaultValue = "0") Integer page, @RequestParam(defaultValue = "10") Integer size, @RequestParam(required = false) QueryStatus queryStatus) {
+        String uid = getTokenUid();
+        log.info("Get Tour Booking Query for user: {}", uid);
+        return ResponseEntity.ok(privateTourPackageService.getTourBookingQuery(uid, page, size, queryStatus));
     }
 
     private String getTokenUid() {
