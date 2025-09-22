@@ -6,7 +6,11 @@ import com.inohub.travel.common.repo.DestinationRepo;
 import com.inohub.travel.tourpackageservice.dto.*;
 import com.inohub.travel.tourpackageservice.entity.*;
 import com.inohub.travel.tourpackageservice.mapper.TourPackageMapper;
+import com.inohub.travel.tourpackageservice.repo.TourPackageInclusionRepo;
+import com.inohub.travel.tourpackageservice.repo.TourPackageItineraryRepo;
 import com.inohub.travel.tourpackageservice.repo.TourPackageRepo;
+import com.inohub.travel.tourpackageservice.repo.TourPackageSeasonPriceRepo;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -15,12 +19,16 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdminTourPackageService {
     private final DestinationRepo destinationRepo;
+    private final TourPackageSeasonPriceRepo tourPackageSeasonPriceRepo;
+    private final TourPackageItineraryRepo tourPackageItineraryRepo;
+    private final TourPackageInclusionRepo tourPackageInclusionRepo;
     private final TourPackageRepo tourPackageRepo;
     private final TourPackageMapper tourPackageMapper;
 
@@ -96,5 +104,70 @@ public class AdminTourPackageService {
                 tourPackagePage.getTotalPages(),
                 tourPackagePage.isLast()
         );
+    }
+
+    public void changeCarPackageStatus(long id, boolean status) {
+        TourPackage tourPackage = tourPackageRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("TourPackage not found"));
+        tourPackage.setIsActive(status);
+        tourPackageRepo.save(tourPackage);
+    }
+
+
+    public void changeTourPackageSeasonStatus(long id, boolean status) {
+        TourPackageSeasonPrice tourPackageSeasonPrice = tourPackageSeasonPriceRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Season pass details not found"));
+        tourPackageSeasonPrice.setIsActive(status);
+        tourPackageSeasonPriceRepo.save(tourPackageSeasonPrice);
+    }
+
+    @Transactional
+    public void updateTourPackage(UpdateTourPackageRequestDTO updateTourPackageRequestDTO) {
+        TourPackage tourPackage = tourPackageRepo.findById(updateTourPackageRequestDTO.getPackageId()).orElseThrow(() -> new IllegalArgumentException("Tour package not found"));
+        if (updateTourPackageRequestDTO.getTitle() != null)
+            tourPackage.setTitle(updateTourPackageRequestDTO.getTitle());
+        if(updateTourPackageRequestDTO.getDescription() != null)
+            tourPackage.setDescription(updateTourPackageRequestDTO.getDescription());
+        if(updateTourPackageRequestDTO.getDropLocation() != null)
+            tourPackage.setDropLocation(updateTourPackageRequestDTO.getDropLocation());
+        if(updateTourPackageRequestDTO.getPickupLocation() != null)
+            tourPackage.setPickupLocation(updateTourPackageRequestDTO.getPickupLocation());
+        if(updateTourPackageRequestDTO.getThumbnailUrl() != null)
+            tourPackage.setThumbnailUrl(updateTourPackageRequestDTO.getThumbnailUrl());
+        if (updateTourPackageRequestDTO.getDestination() != null) {
+            DestinationDTO destinationDTO = updateTourPackageRequestDTO.getDestination();
+            Destination destination = destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase(destinationDTO.getName(), destinationDTO.getState())
+                    .orElseGet(() -> {
+                        try {
+                            return destinationRepo.save(tourPackageMapper.toDestination(destinationDTO));
+                        } catch (DataIntegrityViolationException e) {
+                            return destinationRepo.findByNameIgnoreCaseAndStateIgnoreCase(destinationDTO.getName(), destinationDTO.getState()).orElseThrow();
+                        }
+                    });
+            tourPackage.setDestination(destination);
+        }
+        if(updateTourPackageRequestDTO.getItineraries() != null) {
+            validateItineraryUpdate(tourPackage.getDurationDays(), updateTourPackageRequestDTO.getItineraries());
+            tourPackageItineraryRepo.deleteAllByTourPackage(tourPackage);
+            List<TourPackageItinerary> tourPackageItineraries = updateTourPackageRequestDTO.getItineraries().stream().map(tourPackageItineraryDTO -> {
+                TourPackageItinerary tourPackageItinerary = tourPackageMapper.toTourPackageItinerary(tourPackageItineraryDTO);
+                tourPackageItinerary.setTourPackage(tourPackage);
+                return tourPackageItinerary;
+            }).collect(Collectors.toList());
+            tourPackage.setTourPackageItineraries(tourPackageItineraries);
+        }
+        if(updateTourPackageRequestDTO.getInclusions() != null) {
+            tourPackageInclusionRepo.deleteAllByTourPackage(tourPackage);
+            List<TourPackageInclusion> tourPackageInclusions = updateTourPackageRequestDTO.getInclusions().stream().map(tourPackageInclusionDTO -> {
+                TourPackageInclusion tourPackageInclusion = tourPackageMapper.toTourPackageInclusion(tourPackageInclusionDTO);
+                tourPackageInclusion.setTourPackage(tourPackage);
+                return tourPackageInclusion;
+            }).collect(Collectors.toList());
+            tourPackage.setTourPackageInclusions(tourPackageInclusions);
+        }
+        tourPackageRepo.save(tourPackage);
+    }
+
+    private void validateItineraryUpdate(Integer durationDays, List<TourPackageItineraryDTO> itineraryDTOS) {
+        if (durationDays != itineraryDTOS.size())
+            throw new IllegalArgumentException("Duration days must be equal to number of itineraries");
     }
 }

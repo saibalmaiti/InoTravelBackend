@@ -1,6 +1,7 @@
 package com.inohub.travel.tourpackageservice.controller;
 
 import com.inohub.travel.tourpackageservice.dto.TourPackageCreateDTO;
+import com.inohub.travel.tourpackageservice.dto.UpdateTourPackageRequestDTO;
 import com.inohub.travel.tourpackageservice.service.AdminTourPackageService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,5 +35,27 @@ public class AdminTourPackageController {
         log.info("Getting Tour Packages");
         Pageable pageable = PageRequest.of(page, size);
         return ResponseEntity.ok(adminTourPackageService.getTourPackage(pageable));
+    }
+
+    @PatchMapping("/tour-package/status/{id}")
+    public ResponseEntity<?> changeCarPackageStatus(@RequestParam boolean status, @PathVariable long id) {
+        log.info("Changing status of Tour Package of {} to {}", id, status);
+        adminTourPackageService.changeCarPackageStatus(id, status);
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+
+
+    @PatchMapping("/tour-package/season-status/{id}")
+    public ResponseEntity<?> changeTourPackageSeasonStatus(@RequestParam boolean status, @PathVariable long id) {
+        log.info("Changing status of Tour Season Price Status of {} to {}", id, status);
+        adminTourPackageService.changeTourPackageSeasonStatus(id, status);
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+
+    @PatchMapping("tour-package/update")
+    public ResponseEntity<?> updateTourPackage(@RequestBody UpdateTourPackageRequestDTO updateTourPackageRequestDTO) {
+        log.info("Updating Tour Package, id={}", updateTourPackageRequestDTO.getPackageId());
+        adminTourPackageService.updateTourPackage(updateTourPackageRequestDTO);
+        return ResponseEntity.ok().build();
     }
 }

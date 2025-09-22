@@ -20,9 +20,9 @@ public class TourPackageTypeDTO {
     private String carTypes;
     @NotBlank(message = "Tour package hotel types are missing")
     private String hotelType;
-    @NotBlank(message = "Tour package sample hotel image are missing")
+
     private String sampleHotelImageUrls;  // comma-separated or JSON
-    @NotBlank(message = "Tour package sample car image are missing")
+
     private String sampleCarImageUrls;    // comma-separated or JSON
 
     @NotNull(message = "Tour package price list is missing")
