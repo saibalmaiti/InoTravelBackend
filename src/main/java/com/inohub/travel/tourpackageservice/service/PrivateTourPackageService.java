@@ -49,7 +49,6 @@ public class PrivateTourPackageService {
                 Number of Travelers: {persons},
                 Package Type: {packageType},
                 Any special requirements: {specialRequest}
-                
                 ---ADMIN_META---
                 Shown price: {shownPrice}
                 """;

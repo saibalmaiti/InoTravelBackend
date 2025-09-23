@@ -82,7 +82,6 @@ public class PublicTourPackageService {
                 Number of Travelers: {persons},
                 Package Type: {packageType},
                 Any special requirements: {specialRequest}
-                
                 ---ADMIN_META---
                 Shown price: {shownPrice}
                 """;

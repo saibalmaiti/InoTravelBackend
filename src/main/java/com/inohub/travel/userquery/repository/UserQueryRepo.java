@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -20,4 +21,10 @@ public interface UserQueryRepo extends JpaRepository<UserQuery, Long> {
     Page<UserQuery> findByUser_UidAndStatusAndQueryType(String userUid, QueryStatus status, QueryType queryType, Pageable pageable);
 
     Page<UserQuery> findByUser_UidAndQueryType(String uid, QueryType queryType, Pageable pageable);
+
+    long countUserQueriesByQueryTypeAndStatus(QueryType queryType, QueryStatus status);
+
+    List<UserQuery> findAllByQueryTypeAndStatus(QueryType queryType, QueryStatus status);
+
+    Optional<UserQuery> findByTicketId(String ticketId);
 }
