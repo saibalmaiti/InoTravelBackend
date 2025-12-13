@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
 
+@Slf4j
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/v1/public")
@@ -103,6 +105,7 @@ public class PublicHotelController {
             )
             @RequestParam(required = false) List<String> amenities
     ) {
+        log.info("Searching hotels with: {}", checkIn + ", " + checkOut);
         Pageable pageable = PageRequest.of(page, size);
         return ResponseEntity.ok(publicHotelService.searchHotels(location, checkIn, checkOut, requiredRoomCount, minPrice, maxPrice, tags, amenities, pageable));
     }

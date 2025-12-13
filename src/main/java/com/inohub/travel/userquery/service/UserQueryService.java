@@ -63,21 +63,23 @@ public class UserQueryService {
             else
                 throw new IllegalArgumentException("Email or Phone should be valid");
             //check if existing query present in OPEN state with same phone/email
-            Optional<UserQuery> existingQuery;
-            if (userQuery.getPhone() != null)
-                existingQuery = userQueryRepo.findByPhoneAndStatus(userQuery.getPhone(), QueryStatus.OPEN);
-            else
-                existingQuery = userQueryRepo.findByEmailAndStatus(userQuery.getEmail(), QueryStatus.OPEN);
-            if (existingQuery.isPresent())
-                throw new DuplicateOpenQueryException("An open query already exists for this phone/email with query id " + existingQuery.get().getTicketId());
+//            Optional<UserQuery> existingQuery;
+//            if (userQuery.getPhone() != null)
+//                existingQuery = userQueryRepo.findByPhoneAndStatus(userQuery.getPhone(), QueryStatus.OPEN);
+//            else
+//                existingQuery = userQueryRepo.findByEmailAndStatus(userQuery.getEmail(), QueryStatus.OPEN);
+//            if (existingQuery.isPresent())
+//                throw new DuplicateOpenQueryException("An open query already exists for this phone/email with query id " + existingQuery.get().getTicketId());
         }
 
         //set query type
         userQuery.setStatus(QueryStatus.OPEN);
         userQuery.setQueryType(queryType);
-        userQuery.setTicketId(generateTicketId());
+        userQuery.setTicketId(generateTicketId(queryType));
         try {
             UserQuery savedUserQuery = userQueryRepo.save(userQuery);
+            if(savedUserQuery.getMessage().contains("---ADMIN_META---"))
+                savedUserQuery.setMessage(savedUserQuery.getMessage().split("---ADMIN_META---")[0]);
             ResponseUserQueryDTO responseUserQueryDTO = responseUserQueryMapper.toResponseUserQueryDTO(savedUserQuery);
             //creating notification event
             publishQueryNotification(userQuery, responseUserQueryDTO);
@@ -88,12 +90,12 @@ public class UserQueryService {
         }
     }
 
-    //todo: email and mobile number getting issue
+    //todo: email and mobile number getting issue:solved
     private void publishQueryNotification(UserQuery userQuery, ResponseUserQueryDTO responseUserQueryDTO) {
         NotificationDTO notificationDTO = new NotificationDTO();
         notificationDTO.setReceiverName(userQuery.getName() != null ? userQuery.getName() : userQuery.getUser().getName());
-        notificationDTO.setEmail(userQuery.getEmail() != null ? userQuery.getEmail() : userQuery.getUser().getEmail());
-        notificationDTO.setMobileNumber(userQuery.getPhone() != null ? userQuery.getPhone() : userQuery.getUser().getPhoneNumber());
+        notificationDTO.setEmail(userQuery.getEmail() != null ? userQuery.getEmail() : (userQuery.getUser() != null ? userQuery.getUser().getEmail() : null));
+        notificationDTO.setMobileNumber(userQuery.getPhone() != null ? userQuery.getPhone() : (userQuery.getUser() != null ? userQuery.getUser().getPhoneNumber() : null));
         Map<String, Object> payloadMap = mapper.convertValue(responseUserQueryDTO, new TypeReference<>() {
         });
         notificationDTO.setPayload(payloadMap);
@@ -105,15 +107,17 @@ public class UserQueryService {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
         Page<UserQuery> queryPage;
         if (queryStatus == null)
-            queryPage = userQueryRepo.findByUser_Uid(uid, pageable);
+            queryPage = userQueryRepo.findByUser_UidAndQueryType(uid, QueryType.GENERIC, pageable);
         else
-            queryPage = userQueryRepo.findByUser_UidAndStatus(uid, queryStatus, pageable);
+            queryPage = userQueryRepo.findByUser_UidAndStatusAndQueryType(uid, queryStatus, QueryType.GENERIC, pageable);
         return responseUserQueryMapper.toPaginatedResponse(queryPage);
     }
 
-    private String generateTicketId() {
+    private String generateTicketId(QueryType queryType) {
         String date = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE); // yyyyMMdd
         String randomPart = RandomStringUtils.randomAlphanumeric(6).toUpperCase();
+        if (queryType == QueryType.PACKAGE)
+            return "TPB-" + date + "-" + randomPart;
         return "TCK-" + date + "-" + randomPart;
     }
 }
