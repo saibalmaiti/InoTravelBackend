@@ -67,13 +67,13 @@ public class PrivateTourPackageService {
         return responseUserQueryDTO;
     }
 
-    public PaginatedResponse<ResponseUserQueryDTO> getTourBookingQuery(String uid, int page, int size, QueryStatus queryStatus) {
+    public PaginatedResponse<ResponseUserQueryDTO> getTourBookingQuery(String uid, int page, int size, List<QueryStatus> queryStatus) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
         Page<UserQuery> queryPage;
         if (queryStatus == null)
             queryPage = userQueryRepo.findByUser_UidAndQueryType(uid, QueryType.PACKAGE, pageable);
         else
-            queryPage = userQueryRepo.findByUser_UidAndStatusAndQueryType(uid, queryStatus, QueryType.PACKAGE, pageable);
+            queryPage = userQueryRepo.findByUser_UidAndStatusInAndQueryType(uid, queryStatus, QueryType.PACKAGE, pageable);
         PaginatedResponse<ResponseUserQueryDTO> paginatedResponseUserQueryDTO = responseUserQueryMapper.toPaginatedResponse(queryPage);
         List<ResponseUserQueryDTO> data = paginatedResponseUserQueryDTO.getContent().stream().peek(responseUserQueryDTO -> {
             if(responseUserQueryDTO.getMessage().contains("---ADMIN_META---"))

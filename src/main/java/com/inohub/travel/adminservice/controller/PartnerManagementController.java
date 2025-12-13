@@ -22,7 +22,6 @@ import java.util.List;
 @RequiredArgsConstructor
 @RequestMapping("/v1/private/partner") //this need to be updated to admin to press admin security later
 @Tag(name = "Admin Partner Management", description = "APIs for admin management of partner approvals and reviews")
-@Hidden
 public class PartnerManagementController {
 
     private final PartnerManagementService partnerManagementService;

@@ -15,6 +15,8 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @Slf4j
 @RestController
 @RequiredArgsConstructor
@@ -31,7 +33,7 @@ public class PrivateTourPackageController {
     }
 
     @GetMapping("/tour-booking/get-query")
-    public ResponseEntity<PaginatedResponse<ResponseUserQueryDTO>> getTourBookingQuery(@RequestParam(defaultValue = "0") Integer page, @RequestParam(defaultValue = "10") Integer size, @RequestParam(required = false) QueryStatus queryStatus) {
+    public ResponseEntity<PaginatedResponse<ResponseUserQueryDTO>> getTourBookingQuery(@RequestParam(defaultValue = "0") Integer page, @RequestParam(defaultValue = "10") Integer size, @RequestParam(required = false) List<QueryStatus> queryStatus) {
         String uid = getTokenUid();
         log.info("Get Tour Booking Query for user: {}", uid);
         return ResponseEntity.ok(privateTourPackageService.getTourBookingQuery(uid, page, size, queryStatus));

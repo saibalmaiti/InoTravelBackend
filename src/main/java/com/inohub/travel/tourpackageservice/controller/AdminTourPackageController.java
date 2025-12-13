@@ -1,6 +1,8 @@
 package com.inohub.travel.tourpackageservice.controller;
 
+import com.inohub.travel.common.dto.PaginatedResponse;
 import com.inohub.travel.tourpackageservice.dto.TourPackageCreateDTO;
+import com.inohub.travel.tourpackageservice.dto.TourPackageListResponseDTO;
 import com.inohub.travel.tourpackageservice.dto.UpdateTourPackageRequestDTO;
 import com.inohub.travel.tourpackageservice.service.AdminTourPackageService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -24,14 +26,14 @@ public class AdminTourPackageController {
     private final AdminTourPackageService adminTourPackageService;
 
     @PostMapping("/tour-package/create")
-    public ResponseEntity<Object> createTourPackage(@RequestBody @Valid TourPackageCreateDTO tourPackageCreateDTO) {
+    public ResponseEntity<?> createTourPackage(@RequestBody @Valid TourPackageCreateDTO tourPackageCreateDTO) {
         log.info("Creating Tour Package");
         adminTourPackageService.createTourPackage(tourPackageCreateDTO);
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
     @GetMapping("/tour-package/get-all")
-    public ResponseEntity<Object> getAllTourPackage(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+    public ResponseEntity<PaginatedResponse<TourPackageListResponseDTO>> getAllTourPackage(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
         log.info("Getting Tour Packages");
         Pageable pageable = PageRequest.of(page, size);
         return ResponseEntity.ok(adminTourPackageService.getTourPackage(pageable));

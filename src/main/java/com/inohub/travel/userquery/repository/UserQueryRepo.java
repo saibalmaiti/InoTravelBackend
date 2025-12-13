@@ -27,4 +27,6 @@ public interface UserQueryRepo extends JpaRepository<UserQuery, Long> {
     List<UserQuery> findAllByQueryTypeAndStatus(QueryType queryType, QueryStatus status);
 
     Optional<UserQuery> findByTicketId(String ticketId);
+
+    Page <UserQuery> findByUser_UidAndStatusInAndQueryType(String userUid, List<QueryStatus> statuses, QueryType queryType, Pageable pageable);
 }
