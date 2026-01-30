@@ -15,5 +15,7 @@ public interface CarDetailsMapper {
     @Mapping(target = "createdAt", ignore = true)
     CarDetails toCarDetails(AddCarRequest addCarRequest);
 
+    @Mapping(target = "isPickUpAvailable", ignore = true)
+    @Mapping(target = "isPickUpActive", ignore = true)
     CarDetailsDTO toCarDetailsDTO(CarDetails carDetails);
 }

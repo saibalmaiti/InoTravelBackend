@@ -20,4 +20,6 @@ public class CarDetailsDTO {
     private String driverPhoneNumber;
     private String driverLicenseNumber;
     private Boolean isActive;
+    private Boolean isPickUpActive;
+    private Boolean isPickUpAvailable;
 }

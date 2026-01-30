@@ -1,5 +1,7 @@
 package com.inohub.travel.partnerservice.service;
 
+import com.inohub.travel.carpickupservice.entity.PickUpCarDetails;
+import com.inohub.travel.carpickupservice.repo.PickUpCarRepo;
 import com.inohub.travel.common.exception.PartnerDoesNotExsistException;
 import com.inohub.travel.common.exception.ResourceNotFoundException;
 import com.inohub.travel.common.exception.UnAuthorizedAccessException;
@@ -26,6 +28,7 @@ public class PartnerCarService {
     private final CarDetailsRepo carDetailsRepo;
     private final CarDetailsMapper carDetailsMapper;
     private final PartnerRepository partnerRepository;
+    private final PickUpCarRepo pickUpCarRepo;
 
     public void addCar(@Valid AddCarRequest addCarRequest, String partnerId) {
         Partner partner = partnerRepository.findById(partnerId).orElseThrow(()-> new PartnerDoesNotExsistException("Partner not found"));
@@ -38,8 +41,22 @@ public class PartnerCarService {
         Partner partner = partnerRepository.findById(partnerId).orElseThrow(()-> new PartnerDoesNotExsistException("Partner not found"));
         List<CarDetails> carDetailsList = carDetailsRepo.findAllByPartner(partner);
         if(!carDetailsList.isEmpty())
-            return carDetailsList.stream().map(carDetailsMapper::toCarDetailsDTO).toList();
+            return carDetailsList.stream().map(carDetails -> {
+                CarDetailsDTO carDetailsDTO = carDetailsMapper.toCarDetailsDTO(carDetails);
+                PickUpCarDetails pickUpCarDetails = pickUpCarRepo.findById(carDetails.getId()).orElse(null);
+                carDetailsDTO.setIsPickUpActive(pickUpCarDetails != null);
+                if(pickUpCarDetails != null) {
+                    carDetailsDTO.setIsPickUpAvailable(pickUpCarDetails.getIsAvailable());
+                }
+                return carDetailsDTO;
+            }).toList();
         return List.of();
+    }
+
+    public CarDetails getCarById(Long carId, String partnerId) {
+        Partner partner = partnerRepository.findById(partnerId).orElseThrow(()-> new PartnerDoesNotExsistException("Partner not found"));
+        CarDetails carDetails = carDetailsRepo.findById(carId).orElseThrow(()-> new ResourceNotFoundException("Car not found"));
+        return carDetails;
     }
 
     public void updateCarDetails(String partnerId, UpdateCarRequest updateCarRequest) {
