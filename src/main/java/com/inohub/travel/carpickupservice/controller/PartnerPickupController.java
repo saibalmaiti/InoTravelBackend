@@ -42,6 +42,12 @@ public class PartnerPickupController {
         return ResponseEntity.ok().build();
     }
 
+    @PatchMapping("/finish-trip")
+    public ResponseEntity<?> finishTrip(@RequestParam Long carId, @RequestParam String tripId) {
+        partnerPickupService.finishTrip(carId, tripId);
+        return ResponseEntity.ok().build();
+    }
+
     @GetMapping("/get-current-booking")
     public ResponseEntity<PickUpCarCurrentBookingDTO> getCurrentBooking(@RequestParam Long carId) {
         return ResponseEntity.ok().body(partnerPickupService.getCurrentBooking(carId));

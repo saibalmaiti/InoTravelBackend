@@ -8,6 +8,7 @@ import com.inohub.travel.carpickupservice.repo.AdminPickupLocationRepo;
 import com.inohub.travel.carpickupservice.repo.PickUpBookingRepo;
 import com.inohub.travel.carpickupservice.repo.PickUpCarRepo;
 import com.inohub.travel.carpickupservice.repo.PublicCarPickUpRouteRepo;
+import com.inohub.travel.common.enums.BookingStatus;
 import com.inohub.travel.common.exception.ResourceNotFoundException;
 import com.inohub.travel.common.exception.UnAuthorizedAccessException;
 import com.inohub.travel.partnerservice.entity.CarDetails;
@@ -58,7 +59,7 @@ public class PartnerPickupService {
     }
 
     public PickUpCarCurrentBookingDTO getCurrentBooking(Long carId) {
-        PickUpBooking pickUpBooking = pickUpBookingRepo.findByCarDetails_IdAndJourneyStartDateAfter(carId, LocalDateTime.now()).orElseThrow(
+        PickUpBooking pickUpBooking = pickUpBookingRepo.findFirstByCarDetails_IdAndJourneyStartDateGreaterThanEqualAndStatusOrderByJourneyStartDateAsc(carId, LocalDateTime.now(), BookingStatus.CONFIRMED).orElseThrow(
                 () -> new ResourceNotFoundException("No Current Booking found"));
         PickUpDropLocations pickUpDropLocations = adminPickupLocationRepo.findByName(pickUpBooking.getPickUpLocation()).orElse(null);
         User user = pickUpBooking.getUser();
@@ -94,5 +95,18 @@ public class PartnerPickupService {
             }).toList();
         }
         return pickUpCarCurrentBookingDTOList;
+    }
+
+    @Transactional
+    public void finishTrip(Long carId, String tripId) {
+        PickUpCarDetails pickUpCarDetails = pickUpCarRepo.findById(carId).orElseThrow(() -> new ResourceNotFoundException("Car not found with Id"));
+        PickUpBooking pickUpBooking = pickUpBookingRepo.findByBookingGroupCode(tripId).orElseThrow(()->new ResourceNotFoundException("Booking not found with Id"));
+        if(!pickUpBooking.getCarDetails().getId().equals(pickUpCarDetails.getId())) {
+            throw new UnsupportedOperationException("You are not allowed to finish this trip");
+        }
+        pickUpCarDetails.setIsAvailable(true);
+        pickUpCarRepo.save(pickUpCarDetails);
+        pickUpBooking.setStatus(BookingStatus.COMPLETED);
+        pickUpBookingRepo.save(pickUpBooking);
     }
 }

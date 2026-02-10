@@ -4,12 +4,17 @@ import com.inohub.travel.carpickupservice.dto.BookingConfirmationDTO;
 import com.inohub.travel.carpickupservice.dto.MapsResponseDTO;
 import com.inohub.travel.carpickupservice.dto.RouteDTO;
 import com.inohub.travel.carpickupservice.entity.PickUpBooking;
+import com.inohub.travel.carpickupservice.entity.PickUpCarDetails;
 import com.inohub.travel.carpickupservice.entity.PickUpDropLocations;
 import com.inohub.travel.carpickupservice.entity.PickupRoute;
 import com.inohub.travel.carpickupservice.repo.AdminCarPickupRouteRepo;
 import com.inohub.travel.carpickupservice.repo.PickUpBookingRepo;
+import com.inohub.travel.carpickupservice.repo.PickUpCarRepo;
 import com.inohub.travel.carpickupservice.utils.DistanceUtil;
 import com.inohub.travel.common.enums.BookingStatus;
+import com.inohub.travel.common.exception.ResourceNotFoundException;
+import com.inohub.travel.common.exception.UnAuthorizedAccessException;
+import com.inohub.travel.partnerservice.entity.CarDetails;
 import com.inohub.travel.profileservice.entity.User;
 import com.inohub.travel.profileservice.repository.UserRepo;
 import jakarta.transaction.Transactional;
@@ -32,6 +37,7 @@ public class PickUpBookingService {
 
     private final AdminCarPickupRouteRepo adminCarPickupRouteRepo;
     private final PickUpBookingRepo pickUpBookingRepo;
+    private final PickUpCarRepo pickUpCarRepo;
     private final UserRepo userRepo;
     private final DistanceUtil distanceUtil;
 
@@ -95,10 +101,11 @@ public class PickUpBookingService {
 
     public List<BookingConfirmationDTO> getAllPickUpBookings(String uid) {
         User user = userRepo.findById(uid).orElseThrow(() -> new IllegalArgumentException("No valid user found"));
-        List<PickUpBooking> pickUpBookings = pickUpBookingRepo.findAllByUser(user);
+        List<PickUpBooking> pickUpBookings = pickUpBookingRepo.findAllByUserOrderByJourneyStartDateAsc(user);
         return pickUpBookings.stream().map(pickUpBooking -> {
             BookingConfirmationDTO bookingConfirmationDTO = new BookingConfirmationDTO();
 
+            bookingConfirmationDTO.setId(pickUpBooking.getId());
             bookingConfirmationDTO.setBookingId(pickUpBooking.getBookingGroupCode());
             bookingConfirmationDTO.setPickUpLocation(pickUpBooking.getPickUpLocation());
             bookingConfirmationDTO.setDropLocation(pickUpBooking.getDropOffLocation());
@@ -106,8 +113,57 @@ public class PickUpBookingService {
             bookingConfirmationDTO.setStatus(pickUpBooking.getStatus().toString());
             bookingConfirmationDTO.setCreatedAt(pickUpBooking.getCreatedAt());
             bookingConfirmationDTO.setPrice(pickUpBooking.getPrice());
+            bookingConfirmationDTO.setDistance(pickUpBooking.getDistance());
+            bookingConfirmationDTO.setEncodedPolyline(pickUpBooking.getEncodedPolyline());
             bookingConfirmationDTO.setNumberOfPeople(pickUpBooking.getNumberOfPeople());
             return bookingConfirmationDTO;
         }).toList();
+    }
+
+    public BookingConfirmationDTO getLatestBooking(String uid) {
+        User user = userRepo.findById(uid).orElseThrow(() -> new IllegalArgumentException("No valid user found"));
+        PickUpBooking pickUpBooking = pickUpBookingRepo.findFirstByUserAndJourneyStartDateGreaterThanEqualAndStatusOrderByJourneyStartDateAsc(user ,LocalDateTime.now(), BookingStatus.PENDING).orElseThrow(() -> new ResourceNotFoundException("No current booking available"));
+        BookingConfirmationDTO bookingConfirmationDTO = new BookingConfirmationDTO();
+        bookingConfirmationDTO.setId(pickUpBooking.getId());
+        bookingConfirmationDTO.setBookingId(pickUpBooking.getBookingGroupCode());
+        bookingConfirmationDTO.setPickUpLocation(pickUpBooking.getPickUpLocation());
+        bookingConfirmationDTO.setDropLocation(pickUpBooking.getDropOffLocation());
+        bookingConfirmationDTO.setPickUpTime(pickUpBooking.getJourneyStartDate());
+        bookingConfirmationDTO.setStatus(pickUpBooking.getStatus().toString());
+        bookingConfirmationDTO.setCreatedAt(pickUpBooking.getCreatedAt());
+        bookingConfirmationDTO.setPrice(pickUpBooking.getPrice());
+        bookingConfirmationDTO.setDistance(pickUpBooking.getDistance());
+        bookingConfirmationDTO.setEncodedPolyline(pickUpBooking.getEncodedPolyline());
+        bookingConfirmationDTO.setNumberOfPeople(pickUpBooking.getNumberOfPeople());
+        if(pickUpBooking.getCarDetails() != null) {
+            PickUpCarDetails pickUpCarDetails = pickUpBooking.getCarDetails();
+            CarDetails carDetails = pickUpCarDetails.getCarDetails();
+            bookingConfirmationDTO.setLatitude(pickUpCarDetails.getLatitude());
+            bookingConfirmationDTO.setLongitude(pickUpCarDetails.getLongitude());
+            bookingConfirmationDTO.setCarModel(carDetails.getCarModel());
+            bookingConfirmationDTO.setDriverName(carDetails.getDriverName());
+            bookingConfirmationDTO.setDriverPhone(carDetails.getDriverPhoneNumber());
+        }
+        return bookingConfirmationDTO;
+    }
+
+    @Transactional
+    public void cancelBooking(String uid, Long bookingId) {
+        User user = userRepo.findById(uid).orElseThrow(() -> new IllegalArgumentException("No valid user found"));
+        PickUpBooking pickUpBooking = pickUpBookingRepo.findById(bookingId).orElseThrow(() -> new ResourceNotFoundException("No valid booking available"));
+        if(!pickUpBooking.getUser().getUid().equals(uid)) {
+            throw new UnAuthorizedAccessException("You are not allowed to cancel this booking");
+        }
+        if(pickUpBooking.getStatus().equals(BookingStatus.PENDING) || pickUpBooking.getStatus().equals(BookingStatus.CONFIRMED)) {
+            pickUpBooking.setStatus(BookingStatus.CANCELLED);
+            pickUpBooking.setCarDetails(null);
+            pickUpBookingRepo.save(pickUpBooking);
+            if(pickUpBooking.getCarDetails() != null) {
+                PickUpCarDetails pickUpCarDetails = pickUpBooking.getCarDetails();
+                pickUpCarDetails.setIsAvailable(true);
+                pickUpCarRepo.save(pickUpCarDetails);
+            }
+        }
+
     }
 }

@@ -16,9 +16,19 @@ public interface PickUpBookingRepo extends JpaRepository<PickUpBooking, Long> {
 
     Optional<PickUpBooking> findByCarDetails_IdAndJourneyStartDateAfter(Long carDetailsId, LocalDateTime journeyStartDateAfter);
 
+    Optional<PickUpBooking> findFirstByCarDetails_IdAndJourneyStartDateGreaterThanEqualAndStatusOrderByJourneyStartDateAsc(Long carDetailsId, LocalDateTime journeyStartDateGreaterThanEqual, BookingStatus status);
+
     List<PickUpBooking> findByCarDetails_Id(Long carId);
 
     List<PickUpBooking> findByJourneyStartDateAfterAndStatus(LocalDateTime journeyStartDateAfter, BookingStatus status);
 
     Long countByJourneyStartDateAfterAndStatus(LocalDateTime journeyStartDateAfter, BookingStatus status);
+
+    Optional<PickUpBooking> findFirstByUserAndJourneyStartDateGreaterThanEqualOrderByJourneyStartDateAsc(User user, LocalDateTime now);
+
+    List<PickUpBooking> findAllByUserOrderByJourneyStartDateAsc(User user);
+
+    Optional<PickUpBooking> findFirstByUserAndJourneyStartDateGreaterThanEqualAndStatusOrderByJourneyStartDateAsc(User user, LocalDateTime now, BookingStatus status);
+
+    Optional<PickUpBooking> findByBookingGroupCode(String bookingGroupCode);
 }

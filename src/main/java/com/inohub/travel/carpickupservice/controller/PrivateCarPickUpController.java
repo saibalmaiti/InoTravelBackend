@@ -31,11 +31,23 @@ public class PrivateCarPickUpController {
         return ResponseEntity.ok().body(bookingConfirmationDTO);
     }
 
-    @GetMapping
+    @GetMapping("/get-all-bookings")
     public ResponseEntity<List<BookingConfirmationDTO>> getAllBookings() {
         String uid = getTokenUid();
         List<BookingConfirmationDTO> bookingConfirmationDTOS = pickUpBookingService.getAllPickUpBookings(uid);
         return ResponseEntity.ok().body(bookingConfirmationDTOS);
+    }
+
+    @GetMapping("/get-latest-booking")
+    public ResponseEntity<BookingConfirmationDTO> getLatestBooking() {
+        String uid = getTokenUid();
+        return ResponseEntity.ok().body(pickUpBookingService.getLatestBooking(uid));
+    }
+
+    @PatchMapping("/customer-cancel-booking")
+    public void cancelBooking(@RequestParam Long bookingId) {
+        String uid = getTokenUid();
+        pickUpBookingService.cancelBooking(uid, bookingId);
     }
 
     private String getTokenUid() {
